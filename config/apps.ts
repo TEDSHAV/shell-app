@@ -122,7 +122,6 @@ function buildRequisicionesNavGroup(fromApp: string): NavGroup {
 const administracionDashboardLink: NavLink = {
   label: "Dashboard",
   path: "/",
-  href: "/presupuesto-mensual",
   icon: LayoutDashboard,
 };
 
@@ -229,9 +228,11 @@ const administracionPresupuestoNavGroup: NavGroup = {
   ],
 };
 
-/** Sidebar de Presupuesto mensual: las páginas de nómina, APU y presupuesto. Compras queda en Administración. */
+/** Las mismas secciones de Administración, también al entrar a una página de nómina, APU o presupuesto. */
 const presupuestoMensualSidebarNavLinks: (NavLink | NavGroup)[] = [
-  { label: "Inicio", path: "/", icon: LayoutDashboard },
+  { label: "Inicio", path: "/", href: "/administracion", icon: LayoutDashboard },
+  administracionNavGroup,
+  administracionFacturacionNavGroup,
   administracionNominaNavGroup,
   administracionApuNavGroup,
   administracionPresupuestoNavGroup,

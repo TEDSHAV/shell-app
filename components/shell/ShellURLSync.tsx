@@ -110,6 +110,17 @@ export function ShellURLSync() {
           // equality check to always fail — which creates a replaceState loop
           // when multiple cached iframes fire their URLSync messages.
           const pathOnly = String(path ?? "").split("?")[0];
+          // El inicio se muestra dentro de Administración. No cambiar a Presupuesto mensual.
+          const en_administracion =
+            window.location.pathname === "/administracion" ||
+            window.location.pathname === "/administracion/";
+          if (
+            en_administracion &&
+            (appId === "presupuesto-mensual" || appId === "nomina") &&
+            (pathOnly === "/" || pathOnly === "")
+          ) {
+            return;
+          }
           const newBrowserPath = join_app_browser_path(app.basePath, pathOnly);
 
           // Record the active iframe's logical current path so

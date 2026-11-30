@@ -1,6 +1,10 @@
-import { redirect } from "next/navigation";
+import { InicioAdministracionFrame } from "@/features/administracion/components/inicio-administracion-frame";
 
-/** El inicio vive en la app de Administración (presupuesto mensual). */
+/** Inicio de Administración. Sigue siendo esta app: Compras y Facturación quedan en el sidebar. */
 export default function AdministracionDashboardPage() {
-  redirect("/presupuesto-mensual");
+  return (
+    <div className="h-full min-h-0">
+      <InicioAdministracionFrame />
+    </div>
+  );
 }
