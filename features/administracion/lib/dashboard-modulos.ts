@@ -243,19 +243,45 @@ export function modulo_facturacion(
   const href = "/requisiciones/facturacion";
   // La revisión de Finanzas y la cobranza son de Negocios: aquí solo lo que Administración emite.
   const bandejas = permisos.admin
-    ? bandeja({
-        id: "fac-emitir",
-      tipo: "accion",
-      frase: { uno: "factura espera que la emitas", otros: "facturas esperan que las emitas" },
-      hacer: "Emitirlas",
-        titulo: "Facturas por emitir",
-        ayuda: "Finanzas ya las revisó: falta que Administración las emita.",
-        contenido: datos.por_emitir,
-        href_todos: href,
-        cta_todos: "Ir a facturación",
-        al_dia: "No hay facturas esperando emisión.",
-        fija: true,
-      })
+    ? [
+        ...bandeja({
+          id: "fac-emitir",
+          tipo: "accion",
+          frase: { uno: "factura espera que la emitas", otros: "facturas esperan que las emitas" },
+          hacer: "Emitirlas",
+          titulo: "Por emitir",
+          ayuda: "Finanzas ya las aprobó: falta que Administración las emita.",
+          contenido: datos.por_emitir,
+          href_todos: href,
+          cta_todos: "Ir a facturación",
+          al_dia: "No hay facturas esperando emisión.",
+          fija: true,
+        }),
+        ...bandeja({
+          id: "fac-cobrar",
+          tipo: "accion",
+          frase: { uno: "factura está por cobrar", otros: "facturas están por cobrar" },
+          hacer: "Verlas",
+          titulo: "Por cobrar",
+          ayuda: "Ya emitidas y todavía sin cobro registrado.",
+          contenido: datos.por_cobrar,
+          href_todos: href,
+          cta_todos: "Ir a facturación",
+          al_dia: "No hay facturas por cobrar.",
+        }),
+        ...bandeja({
+          id: "fac-cerrar",
+          tipo: "accion",
+          frase: { uno: "factura cobrada espera el cierre", otros: "facturas cobradas esperan el cierre" },
+          hacer: "Cerrarlas",
+          titulo: "Por cerrar",
+          ayuda: "Ya tienen un pago registrado: Administración cierra la solicitud.",
+          contenido: datos.por_cerrar,
+          href_todos: href,
+          cta_todos: "Ir a facturación",
+          al_dia: "No hay facturas esperando cierre.",
+        }),
+      ]
     : [];
   return {
     id: "facturacion",

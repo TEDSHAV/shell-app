@@ -193,7 +193,7 @@ const administracionNominaNavGroup: NavGroup = {
   collapsible: "always",
   links: [
     { label: "Pagos", path: "/apu", href: "/presupuesto-mensual/apu", icon: Receipt, requiredPermissions: ["nomina:ver"] },
-    { label: "Personas", path: "/apu/empleados", href: "/presupuesto-mensual/apu/empleados", icon: Users, requiredPermissions: ["nomina:ver"] },
+    { label: "Empleados", path: "/apu/empleados/datos", href: "/presupuesto-mensual/apu/empleados/datos", icon: Users, requiredPermissions: ["nomina:ver"] },
     { label: "Configuración", path: "/apu/configuracion", href: "/presupuesto-mensual/apu/configuracion", icon: Settings, requiredPermissions: ["nomina:configurar"] },
     // Cualquier trabajador: sus recibos (app «nomina»).
     { label: "Mis recibos", path: "/apu/mis-recibos", href: "/nomina", icon: FileText },
@@ -207,9 +207,8 @@ const administracionApuNavGroup: NavGroup = {
   links: [
     { label: "Consolidado", path: "/apu/consolidado", href: "/presupuesto-mensual/apu/consolidado", icon: Calculator, requiredPermissions: ["apu:ver"] },
     { label: "Evolución", path: "/apu/evolucion", href: "/presupuesto-mensual/apu/evolucion", icon: BarChart2, requiredPermissions: ["apu:ver"] },
-    { label: "Comparar", path: "/apu/comparar", href: "/presupuesto-mensual/apu/comparar", icon: ArrowLeftRight, requiredPermissions: ["apu:ver"] },
     { label: "Costo por hora", path: "/apu/costo-hora", href: "/presupuesto-mensual/apu/costo-hora", icon: Clock, requiredPermissions: ["apu:ver"] },
-    { label: "Versiones", path: "/apu/historial", href: "/presupuesto-mensual/apu/historial", icon: FileText, requiredPermissions: ["apu:ver"] },
+    { label: "Configuración", path: "/apu/configuracion-apu", href: "/presupuesto-mensual/apu/configuracion-apu", icon: Settings, requiredPermissions: ["apu:ver"] },
   ],
 };
 
@@ -221,10 +220,7 @@ const administracionPresupuestoNavGroup: NavGroup = {
     { label: "Mes", path: "/presupuesto/mes", href: "/presupuesto-mensual/presupuesto/mes", icon: Calendar, requiredPermissions: ["presupuesto:ver"] },
     { label: "Cierre", path: "/cierre", href: "/presupuesto-mensual/cierre", icon: Calendar, requiredPermissions: ["presupuesto:ver"] },
     { label: "Año", path: "/presupuesto/anio", href: "/presupuesto-mensual/presupuesto/anio", icon: Wallet, requiredPermissions: ["presupuesto:ver"] },
-    { label: "Partidas", path: "/presupuesto/configuracion", href: "/presupuesto-mensual/presupuesto/configuracion", icon: Settings, requiredPermissions: ["presupuesto:editar"] },
-    { label: "Importar", path: "/presupuesto/importar", href: "/presupuesto-mensual/presupuesto/importar", icon: FilePlus2, requiredPermissions: ["presupuesto:editar"] },
-    { label: "Nóminas anteriores", path: "/presupuesto/nominas", href: "/presupuesto-mensual/presupuesto/nominas", icon: Receipt, requiredPermissions: ["presupuesto:ver"] },
-    { label: "Subpresupuestos", path: "/presupuesto/importar/subpresupuesto", href: "/presupuesto-mensual/presupuesto/importar/subpresupuesto", icon: ListOrdered, requiredPermissions: ["presupuesto:editar"] },
+    { label: "Configuración", path: "/presupuesto/configuracion", href: "/presupuesto-mensual/presupuesto/configuracion", icon: Settings, requiredPermissions: ["presupuesto:ver"] },
   ],
 };
 

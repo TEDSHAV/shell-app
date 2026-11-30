@@ -25,7 +25,7 @@ function filas(modulo: ModuloDashboard): ItemPendiente[] {
   for (const bandeja of modulo.bandejas) {
     const contenido = bandeja.contenido;
     if (contenido.total === 0) continue;
-    items.push(...contenido.items);
+    items.push(...contenido.items.map((item) => ({ ...item, grupo: bandeja.titulo })));
     const resto = contenido.total - contenido.items.length;
     if (resto > 0) {
       items.push({
@@ -55,13 +55,13 @@ export async function GET() {
   const puede_catalogo = slugs.some((s) => s === "administracion:catalogo:base" || s === "finance:catalogo:access");
   const [datos_req, datos_fac] = await Promise.all([
     cargar_requisiciones(access, auth.user.id),
-    facturacion.admin ? cargar_facturacion() : Promise.resolve({ por_emitir: null }),
+    facturacion.admin ? cargar_facturacion() : Promise.resolve({ por_emitir: null, por_cobrar: null, por_cerrar: null }),
   ]);
   const compras = modulo_requisiciones(access, datos_req ?? VACIO_REQ, puede_catalogo);
   const facturas = modulo_facturacion(facturacion, datos_fac);
 
   return NextResponse.json({
-    compras: compras ? resumen(compras) : null,
+    compras: compras ? resumen({ ...compras, bandejas: compras.bandejas.filter((b) => b.id === "req-procesar") }) : null,
     facturacion: facturas ? resumen(facturas) : null,
   });
 }

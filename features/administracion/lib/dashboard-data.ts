@@ -10,6 +10,8 @@ export type ItemPendiente = {
   href: string;
   /** Días que lleva esperando; `null` si no se sabe. */
   dias: number | null;
+  /** Bandeja de origen, para agrupar en el inicio. */
+  grupo?: string;
 };
 
 /** Lo que llegó a una bandeja: el total real y los más antiguos para mostrar. `null` = no se pudo leer. */
@@ -23,7 +25,11 @@ export type DatosRequisiciones = {
   mias_en_tramite: ContenidoBandeja | null;
 };
 
-export type DatosFacturacion = { por_emitir: ContenidoBandeja | null };
+export type DatosFacturacion = {
+  por_emitir: ContenidoBandeja | null;
+  por_cobrar: ContenidoBandeja | null;
+  por_cerrar: ContenidoBandeja | null;
+};
 
 const LIMITE = 5;
 
@@ -121,6 +127,8 @@ export async function cargar_requisiciones(
             (admin) =>
               base(admin)
                 .or("estatus_admin.is.null,estatus_admin.eq.pendiente")
+                .is("suspendida_at", null)
+                .or("aumento_costos_estatus.is.null,aumento_costos_estatus.not.in.(pendiente,rechazada)")
                 .or("lider_estatus.is.null,lider_estatus.eq.aprobada")
                 .or("coordinador_estatus.is.null,coordinador_estatus.eq.aprobada"),
             item_requisicion,
@@ -186,34 +194,55 @@ export async function cargar_requisiciones(
   };
 }
 
-/** Solo lo que Administración emite. La revisión de Finanzas es de Negocios y no sale aquí. */
+function item_factura(fila: Fila): ItemPendiente {
+  const empresa = fila.empresas as { razon_social?: string } | null;
+  const nro = texto(fila.nro_factura);
+  return {
+    id: `fac-${fila.id}`,
+    titulo: nro ? `Factura ${nro}` : `Solicitud #${fila.id}`,
+    detalle: texto(empresa?.razon_social),
+    href: "/requisiciones/facturacion",
+    dias: dias_desde(texto(fila.created_at) || null),
+  };
+}
+
+async function ids_con_pago(): Promise<number[]> {
+  const admin = await createAdminClient();
+  const { data, error } = await admin.from("factura_pago_aplicacion").select("id_factura_solicitud").limit(2000);
+  if (error || !data) return [];
+  return [...new Set((data as Fila[]).map((r) => Number(r.id_factura_solicitud)).filter((n) => n > 0))];
+}
+
+/** Por emitir (ya aprobó Finanzas), por cobrar y por cerrar (ya hay un pago registrado). */
 export async function cargar_facturacion(): Promise<DatosFacturacion> {
   const ids = await seguro(() => estatus_ids("factura_solicitudes"));
-  const id = ids?.["Pendiente Administración"];
-  if (!id) return { por_emitir: null };
-  const por_emitir = await seguro(() =>
-    leer(
-      (admin) =>
-        admin
-          .from("factura_solicitudes")
-          .select("id, nro_factura, created_at, empresas(razon_social)", {
-            count: "exact",
-          })
-          .eq("id_estatus", id)
-          .order("created_at", { ascending: false })
-          .limit(LIMITE),
-      (fila) => {
-        const empresa = fila.empresas as { razon_social?: string } | null;
-        const nro = texto(fila.nro_factura);
-        return {
-          id: `fac-${fila.id}`,
-          titulo: nro ? `Factura ${nro}` : `Solicitud #${fila.id}`,
-          detalle: texto(empresa?.razon_social),
-          href: "/requisiciones/facturacion",
-          dias: dias_desde(texto(fila.created_at) || null),
-        };
-      },
-    ),
-  );
-  return { por_emitir };
+  const emitir = ids?.["Pendiente Administración"];
+  const cobrar = ids?.["Por cobrar"];
+  const lista = (id: number | undefined, solo?: number[], fuera?: number[]) => {
+    if (!id) return Promise.resolve(null);
+    return seguro(() =>
+      leer(
+        (admin) => {
+          let q = admin
+            .from("factura_solicitudes")
+            .select("id, nro_factura, created_at, empresas(razon_social)", { count: "exact" })
+            .eq("id_estatus", id)
+            .order("created_at", { ascending: false })
+            .limit(LIMITE);
+          if (solo && solo.length > 0) q = q.in("id", solo.slice(0, 300));
+          if (fuera && fuera.length > 0) q = q.not("id", "in", `(${fuera.slice(0, 300).join(",")})`);
+          if (solo && solo.length === 0) q = q.eq("id", -1);
+          return q;
+        },
+        item_factura,
+      ),
+    );
+  };
+  const con_pago = cobrar ? await ids_con_pago() : [];
+  const [por_emitir, por_cobrar, por_cerrar] = await Promise.all([
+    lista(emitir),
+    lista(cobrar, undefined, con_pago),
+    lista(cobrar, con_pago),
+  ]);
+  return { por_emitir, por_cobrar, por_cerrar };
 }
