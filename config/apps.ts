@@ -122,6 +122,7 @@ function buildRequisicionesNavGroup(fromApp: string): NavGroup {
 const administracionDashboardLink: NavLink = {
   label: "Dashboard",
   path: "/",
+  href: "/presupuesto-mensual",
   icon: LayoutDashboard,
 };
 
@@ -192,10 +193,24 @@ const administracionNominaNavGroup: NavGroup = {
   icon: Receipt,
   collapsible: "always",
   links: [
-    { label: "Nómina", path: "/apu", href: "/presupuesto-mensual/apu", icon: Receipt, requiredPermissions: ["nomina:ver"] },
-    { label: "APU", path: "/apu/consolidado", href: "/presupuesto-mensual/apu/consolidado", icon: Calculator, requiredPermissions: ["apu:ver"] },
+    { label: "Pagos", path: "/apu", href: "/presupuesto-mensual/apu", icon: Receipt, requiredPermissions: ["nomina:ver"] },
+    { label: "Personas", path: "/apu/empleados", href: "/presupuesto-mensual/apu/empleados", icon: Users, requiredPermissions: ["nomina:ver"] },
+    { label: "Configuración", path: "/apu/configuracion", href: "/presupuesto-mensual/apu/configuracion", icon: Settings, requiredPermissions: ["nomina:configurar"] },
     // Cualquier trabajador: sus recibos (app «nomina»).
     { label: "Mis recibos", path: "/apu/mis-recibos", href: "/nomina", icon: FileText },
+  ],
+};
+
+const administracionApuNavGroup: NavGroup = {
+  groupLabel: "APU",
+  icon: Calculator,
+  collapsible: "always",
+  links: [
+    { label: "Consolidado", path: "/apu/consolidado", href: "/presupuesto-mensual/apu/consolidado", icon: Calculator, requiredPermissions: ["apu:ver"] },
+    { label: "Evolución", path: "/apu/evolucion", href: "/presupuesto-mensual/apu/evolucion", icon: BarChart2, requiredPermissions: ["apu:ver"] },
+    { label: "Comparar", path: "/apu/comparar", href: "/presupuesto-mensual/apu/comparar", icon: ArrowLeftRight, requiredPermissions: ["apu:ver"] },
+    { label: "Costo por hora", path: "/apu/costo-hora", href: "/presupuesto-mensual/apu/costo-hora", icon: Clock, requiredPermissions: ["apu:ver"] },
+    { label: "Versiones", path: "/apu/historial", href: "/presupuesto-mensual/apu/historial", icon: FileText, requiredPermissions: ["apu:ver"] },
   ],
 };
 
@@ -204,14 +219,21 @@ const administracionPresupuestoNavGroup: NavGroup = {
   icon: Wallet,
   collapsible: "always",
   links: [
-    { label: "Presupuesto", path: "/presupuesto/mes", href: "/presupuesto-mensual/presupuesto/mes", icon: Wallet, requiredPermissions: ["presupuesto:ver"] },
+    { label: "Mes", path: "/presupuesto/mes", href: "/presupuesto-mensual/presupuesto/mes", icon: Calendar, requiredPermissions: ["presupuesto:ver"] },
+    { label: "Cierre", path: "/cierre", href: "/presupuesto-mensual/cierre", icon: Calendar, requiredPermissions: ["presupuesto:ver"] },
+    { label: "Año", path: "/presupuesto/anio", href: "/presupuesto-mensual/presupuesto/anio", icon: Wallet, requiredPermissions: ["presupuesto:ver"] },
+    { label: "Partidas", path: "/presupuesto/configuracion", href: "/presupuesto-mensual/presupuesto/configuracion", icon: Settings, requiredPermissions: ["presupuesto:editar"] },
+    { label: "Importar", path: "/presupuesto/importar", href: "/presupuesto-mensual/presupuesto/importar", icon: FilePlus2, requiredPermissions: ["presupuesto:editar"] },
+    { label: "Nóminas anteriores", path: "/presupuesto/nominas", href: "/presupuesto-mensual/presupuesto/nominas", icon: Receipt, requiredPermissions: ["presupuesto:ver"] },
+    { label: "Subpresupuestos", path: "/presupuesto/importar/subpresupuesto", href: "/presupuesto-mensual/presupuesto/importar/subpresupuesto", icon: ListOrdered, requiredPermissions: ["presupuesto:editar"] },
   ],
 };
 
-/** Sidebar propio de Presupuesto mensual y Nómina (Utilidades): sin Compras ni Facturación. */
+/** Sidebar de Presupuesto mensual: las páginas de nómina, APU y presupuesto. Compras queda en Administración. */
 const presupuestoMensualSidebarNavLinks: (NavLink | NavGroup)[] = [
   { label: "Inicio", path: "/", icon: LayoutDashboard },
   administracionNominaNavGroup,
+  administracionApuNavGroup,
   administracionPresupuestoNavGroup,
 ];
 
@@ -864,6 +886,7 @@ export const apps: AppConfig[] = [
       administracionNavGroup,
       administracionFacturacionNavGroup,
       administracionNominaNavGroup,
+      administracionApuNavGroup,
       administracionPresupuestoNavGroup,
     ],
   }),
