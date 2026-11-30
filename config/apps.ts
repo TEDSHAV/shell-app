@@ -192,7 +192,8 @@ const administracionNominaNavGroup: NavGroup = {
   icon: Receipt,
   collapsible: "always",
   links: [
-    { label: "Pagos", path: "/apu", href: "/presupuesto-mensual/apu", icon: Receipt, requiredPermissions: ["nomina:ver"] },
+    { label: "Quincenas", path: "/apu", href: "/presupuesto-mensual/apu", icon: Receipt, requiredPermissions: ["nomina:ver"] },
+    { label: "Otros pagos", path: "/apu/otros-pagos", href: "/presupuesto-mensual/apu/otros-pagos", icon: Landmark, requiredPermissions: ["nomina:ver"] },
     { label: "Empleados", path: "/apu/empleados/datos", href: "/presupuesto-mensual/apu/empleados/datos", icon: Users, requiredPermissions: ["nomina:ver"] },
     { label: "Configuración", path: "/apu/configuracion", href: "/presupuesto-mensual/apu/configuracion", icon: Settings, requiredPermissions: ["nomina:configurar"] },
     // Cualquier trabajador: sus recibos (app «nomina»).
@@ -207,7 +208,6 @@ const administracionApuNavGroup: NavGroup = {
   links: [
     { label: "Consolidado", path: "/apu/consolidado", href: "/presupuesto-mensual/apu/consolidado", icon: Calculator, requiredPermissions: ["apu:ver"] },
     { label: "Evolución", path: "/apu/evolucion", href: "/presupuesto-mensual/apu/evolucion", icon: BarChart2, requiredPermissions: ["apu:ver"] },
-    { label: "Costo por hora", path: "/apu/costo-hora", href: "/presupuesto-mensual/apu/costo-hora", icon: Clock, requiredPermissions: ["apu:ver"] },
     { label: "Configuración", path: "/apu/configuracion-apu", href: "/presupuesto-mensual/apu/configuracion-apu", icon: Settings, requiredPermissions: ["apu:ver"] },
   ],
 };
