@@ -1,15 +1,12 @@
 import {
   BookOpen,
   Calculator,
-  Calendar,
   ClipboardList,
   FilePlus2,
   Landmark,
   ListOrdered,
   Package,
   Receipt,
-  Settings,
-  Users,
   Wallet,
   type LucideIcon,
 } from "lucide-react";
@@ -288,63 +285,16 @@ export function modulo_presupuesto_mensual(
   const bandejas: BandejaDashboard[] = [];
 
   const accesos: AccesoDashboard[] = [
-    {
-      label: "Inicio de Presupuesto mensual",
-      descripcion: "Qué toca ahora, nómina, APU, presupuesto y cierre.",
-      href: PM,
-      icon: Wallet,
-    },
-  ];
-  if (permisos.nomina_ver) {
-    accesos.push(
-      {
-        label: "Nómina mes a mes",
-        descripcion: "Períodos de pago, revisión y recibos.",
-        href: `${PM}/apu`,
-        icon: Receipt,
-      },
-      {
-        label: "Empleados y sueldos",
-        descripcion: "Quién está en nómina y su sueldo base.",
-        href: `${PM}/apu/empleados`,
-        icon: Users,
-      },
-    );
-  }
-  if (permisos.apu_ver) {
-    accesos.push({
-      label: "Consolidado APU",
-      descripcion: "Costo laboral por trabajador y por mes.",
-      href: `${PM}/apu/consolidado`,
-      icon: Calculator,
-    });
-  }
-  if (permisos.presupuesto_ver) {
-    accesos.push(
-      {
-        label: "Presupuesto del año",
-        descripcion: "Presupuesto de la empresa, mes a mes.",
-        href: `${PM}/presupuesto`,
-        icon: Wallet,
-      },
-      {
-        label: "Cierre del mes",
-        descripcion: "Cerrar el mes y enviar metas a Negocios.",
-        href: `${PM}/cierre`,
-        icon: Calendar,
-      },
-    );
-  }
-  if (permisos.nomina_configurar || permisos.presupuesto_editar) {
-    accesos.push({
-      label: "Configuración",
-      descripcion: "Reglas de nómina, APU y presupuesto.",
-      href: permisos.nomina_configurar
-        ? `${PM}/apu/configuracion`
-        : `${PM}/presupuesto/configuracion`,
-      icon: Settings,
-    });
-  }
+    permisos.nomina_ver
+      ? { label: "Nómina", descripcion: "Pagos del mes.", href: `${PM}/apu`, icon: Receipt }
+      : null,
+    permisos.apu_ver
+      ? { label: "APU", descripcion: "Costo del mes.", href: `${PM}/apu/consolidado`, icon: Calculator }
+      : null,
+    permisos.presupuesto_ver
+      ? { label: "Presupuesto", descripcion: "Gastos del mes.", href: `${PM}/presupuesto/mes`, icon: Wallet }
+      : null,
+  ].filter((a): a is AccesoDashboard => a !== null);
 
   return {
     id: "presupuesto-mensual",

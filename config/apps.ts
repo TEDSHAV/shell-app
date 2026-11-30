@@ -192,11 +192,8 @@ const administracionNominaNavGroup: NavGroup = {
   icon: Receipt,
   collapsible: "always",
   links: [
-    { label: "Mes a mes (pagos)", path: "/apu", href: "/presupuesto-mensual/apu", icon: Receipt, requiredPermissions: ["nomina:ver"] },
-    { label: "Empleados y sueldos", path: "/apu/empleados", href: "/presupuesto-mensual/apu/empleados", icon: Users, requiredPermissions: ["nomina:ver"] },
-    { label: "Consolidado APU", path: "/apu/consolidado", href: "/presupuesto-mensual/apu/consolidado", icon: Calculator, requiredPermissions: ["apu:ver"] },
-    { label: "Configuración", path: "/apu/configuracion", href: "/presupuesto-mensual/apu/configuracion", icon: Settings, requiredPermissions: ["nomina:configurar"] },
-    { label: "Recibos", path: "/apu/recibos", href: "/presupuesto-mensual/apu/recibos", icon: FileText, requiredPermissions: ["nomina:ver"] },
+    { label: "Nómina", path: "/apu", href: "/presupuesto-mensual/apu", icon: Receipt, requiredPermissions: ["nomina:ver"] },
+    { label: "APU", path: "/apu/consolidado", href: "/presupuesto-mensual/apu/consolidado", icon: Calculator, requiredPermissions: ["apu:ver"] },
     // Cualquier trabajador: sus recibos (app «nomina»).
     { label: "Mis recibos", path: "/apu/mis-recibos", href: "/nomina", icon: FileText },
   ],
@@ -207,11 +204,7 @@ const administracionPresupuestoNavGroup: NavGroup = {
   icon: Wallet,
   collapsible: "always",
   links: [
-    { label: "Presupuesto del año", path: "/presupuesto", href: "/presupuesto-mensual/presupuesto", icon: Wallet, requiredPermissions: ["presupuesto:ver"] },
-    { label: "Mes a mes", path: "/presupuesto/mes", href: "/presupuesto-mensual/presupuesto/mes", icon: Calendar, requiredPermissions: ["presupuesto:ver"] },
-    { label: "Importar desde Excel", path: "/presupuesto/importar", href: "/presupuesto-mensual/presupuesto/importar", icon: FilePlus2, requiredPermissions: ["presupuesto:editar"] },
-    { label: "Cierre del mes", path: "/cierre", href: "/presupuesto-mensual/cierre", icon: Calendar, requiredPermissions: ["presupuesto:ver"] },
-    { label: "Configuración", path: "/presupuesto/configuracion", href: "/presupuesto-mensual/presupuesto/configuracion", icon: Settings, requiredPermissions: ["presupuesto:editar"] },
+    { label: "Presupuesto", path: "/presupuesto/mes", href: "/presupuesto-mensual/presupuesto/mes", icon: Wallet, requiredPermissions: ["presupuesto:ver"] },
   ],
 };
 

@@ -15,7 +15,6 @@ import {
   permisos_presupuesto,
   type ModuloDashboard,
 } from "@/features/administracion/lib/dashboard-modulos";
-import { PresupuestoWidgetsFrame } from "@/features/administracion/components/presupuesto-widgets-frame";
 import {
   AccesosPanel,
   BandejaCard,
@@ -138,9 +137,6 @@ export default async function AdministracionDashboardPage() {
               ))}
             </div>
           )}
-          {presupuesto.nomina_ver || presupuesto.apu_ver || presupuesto.presupuesto_ver ? (
-            <PresupuestoWidgetsFrame />
-          ) : null}
           <AccesosPanel modulos={modulos} />
         </>
       )}
