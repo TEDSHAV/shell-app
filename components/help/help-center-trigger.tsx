@@ -1,8 +1,10 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect, useState } from "react";
 import { usePathname } from "next/navigation";
 import { ArrowUpRight, BookOpen, CircleHelp, Sparkles } from "lucide-react";
+import { AyudaOtrosPagos, type FichaAyuda } from "@/components/help/ayuda-otros-pagos";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -64,9 +66,20 @@ function HelpTopicCard({ topic }: { topic: HelpTopic }) {
 
 export function HelpCenterTrigger() {
   const pathname = usePathname();
+  const [ayuda_pagos, set_ayuda_pagos] = useState<FichaAyuda[] | null>(null);
+  const en_otros_pagos = pathname.includes("/apu/otros-pagos");
+  useEffect(() => {
+    const al_mensaje = (event: MessageEvent) => {
+      const data = event.data as { type?: string; pantalla?: string; fichas?: FichaAyuda[] | null } | null;
+      if (data?.type !== "SHA_AYUDA" || data.pantalla !== "otros-pagos") return;
+      set_ayuda_pagos(Array.isArray(data.fichas) ? data.fichas : null);
+    };
+    window.addEventListener("message", al_mensaje);
+    return () => window.removeEventListener("message", al_mensaje);
+  }, []);
   const context = resolveHelpContext(pathname);
   const full_manual_href = resolveFullManualHref(pathname);
-  const hasContext = context != null && context.topics.length > 0;
+  const hasContext = (context != null && context.topics.length > 0) || en_otros_pagos;
   const ScopeIcon = context?.scopeIcon ?? Sparkles;
   const show_module_manual = full_manual_href !== MANUAL_HUB_HREF;
 
@@ -111,14 +124,16 @@ export function HelpCenterTrigger() {
             {hasContext ? (
               <span className="inline-flex w-fit items-center gap-1.5 rounded-full border bg-background/80 px-3 py-1 text-xs font-medium text-foreground shadow-sm">
                 <ScopeIcon className="size-3.5 text-primary" aria-hidden />
-                {context.scopeLabel}
+                {en_otros_pagos ? "Otros pagos" : context?.scopeLabel}
               </span>
             ) : null}
           </SheetHeader>
         </div>
 
         <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto px-4 py-4">
-          {hasContext ? (
+          {en_otros_pagos ? (
+            <AyudaOtrosPagos fichas={ayuda_pagos} />
+          ) : hasContext && context ? (
             <ul className="space-y-2.5">
               {context.topics.map((topic) => (
                 <li key={topic.id}>
@@ -132,7 +147,7 @@ export function HelpCenterTrigger() {
             </p>
           )}
 
-          {show_module_manual ? (
+          {show_module_manual && !en_otros_pagos ? (
             <div className="mt-auto space-y-2 border-t pt-4">
               <p className="text-center text-[11px] text-muted-foreground">
                 ¿Necesitas más detalle? Abre el manual de este módulo.

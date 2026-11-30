@@ -194,6 +194,7 @@ const administracionNominaNavGroup: NavGroup = {
   links: [
     { label: "Quincenas", path: "/apu", href: "/presupuesto-mensual/apu", icon: Receipt, requiredPermissions: ["nomina:ver"] },
     { label: "Otros pagos", path: "/apu/otros-pagos", href: "/presupuesto-mensual/apu/otros-pagos", icon: Landmark, requiredPermissions: ["nomina:ver"] },
+    { label: "Naturaleza de pagos", path: "/apu/otros-pagos/configuracion", href: "/presupuesto-mensual/apu/otros-pagos/configuracion", icon: Settings, requiredPermissions: ["nomina:configurar"] },
     { label: "Empleados", path: "/apu/empleados/datos", href: "/presupuesto-mensual/apu/empleados/datos", icon: Users, requiredPermissions: ["nomina:ver"] },
     { label: "Configuración", path: "/apu/configuracion", href: "/presupuesto-mensual/apu/configuracion", icon: Settings, requiredPermissions: ["nomina:configurar"] },
     // Cualquier trabajador: sus recibos (app «nomina»).
