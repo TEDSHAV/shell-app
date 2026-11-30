@@ -15,6 +15,11 @@ const VACIO_REQ = {
   mias_en_tramite: null,
 };
 
+function resumen(modulo: ModuloDashboard): { total: number; items: ItemPendiente[] } {
+  const total = modulo.bandejas.reduce((n, b) => n + b.contenido.total, 0);
+  return { total, items: filas(modulo) };
+}
+
 function filas(modulo: ModuloDashboard): ItemPendiente[] {
   const items: ItemPendiente[] = [];
   for (const bandeja of modulo.bandejas) {
@@ -56,7 +61,7 @@ export async function GET() {
   const facturas = modulo_facturacion(facturacion, datos_fac);
 
   return NextResponse.json({
-    compras: compras ? filas(compras) : null,
-    facturacion: facturas ? filas(facturas) : null,
+    compras: compras ? resumen(compras) : null,
+    facturacion: facturas ? resumen(facturas) : null,
   });
 }
