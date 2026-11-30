@@ -268,6 +268,7 @@ export function modulo_facturacion(
           href_todos: href,
           cta_todos: "Ir a facturación",
           al_dia: "No hay facturas por cobrar.",
+          fija: true,
         }),
         ...bandeja({
           id: "fac-cerrar",
@@ -280,6 +281,7 @@ export function modulo_facturacion(
           href_todos: href,
           cta_todos: "Ir a facturación",
           al_dia: "No hay facturas esperando cierre.",
+          fija: true,
         }),
       ]
     : [];
