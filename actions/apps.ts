@@ -54,6 +54,7 @@ export async function canAccessSgestionReportes(): Promise<boolean> {
   const sgestion = perms.sgestion ?? [];
   return (
     sgestion.includes("reportes:access:presupuestos") ||
+    sgestion.includes("reportes:comparativa-ejecutivos:access") ||
     sgestion.includes("reportes:access:leads") ||
     sgestion.includes("reportes:access")
   );

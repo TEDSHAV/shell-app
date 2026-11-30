@@ -582,7 +582,10 @@ export const apps: AppConfig[] = [
             label: "Indicador Presupuesto",
             path: "/reportes/presupuestos",
             icon: BarChart2,
-            requiredPermissions: ["reportes:access:presupuestos"],
+            requiredPermissions: [
+              "reportes:access:presupuestos",
+              "reportes:comparativa-ejecutivos:access",
+            ],
           },
           {
             label: "Indicador horas dictadas",
@@ -657,7 +660,10 @@ export const apps: AppConfig[] = [
             label: "Presupuestos",
             path: "/presupuestos",
             icon: BarChart2,
-            requiredPermissions: ["reportes:access:presupuestos"],
+            requiredPermissions: [
+              "reportes:access:presupuestos",
+              "reportes:comparativa-ejecutivos:access",
+            ],
           },
           {
             label: "Mi avance Presupuesto",
