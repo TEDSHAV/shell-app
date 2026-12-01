@@ -18,6 +18,7 @@ import {
   cajon_from_clase,
   clase_from_destino,
   es_clase_con_osi,
+  precarga_jornada_capacitacion,
   trae_recursos_osi,
   type ClasePedido,
   type DestinoPedido,
@@ -158,8 +159,10 @@ export function ReqAltaAsistente({
       ambito_from_tipo_servicio(next.tipo_servicio, next.servicio) === "tecnico"
         ? "Servicio Técnico"
         : "Capacitación";
-    if (!trae_recursos_osi(clase)) {
-      // Extra: la OSI solo se liga. Nada de jornada, honorarios ni recursos precargados.
+    const es_tecnico =
+      ambito_from_tipo_servicio(next.tipo_servicio, next.servicio) === "tecnico";
+    if (!trae_recursos_osi(clase) || es_tecnico) {
+      // Extra, o ST: la OSI solo se liga. No se copian traslado, honorarios ni informe de un curso.
       setForm((prev) => ({
         ...prev,
         selectedOSIs: [next],
@@ -167,6 +170,12 @@ export function ReqAltaAsistente({
         id_sesion: sesion?.id_sesion ?? null,
         selectedSesion: sesion,
         tipo_servicio,
+        costo_traslado: 0,
+        impresion_total: 0,
+        honorarios_horas: 0,
+        honorarios_costo_hora: 0,
+        honorarios_total: 0,
+        informe_final_total: 0,
       }));
       return;
     }
@@ -197,7 +206,12 @@ export function ReqAltaAsistente({
       (row) => row.id_sesion === id,
     );
     if (!sesion) return;
-    if (!trae_recursos_osi(clase)) {
+    if (
+      !precarga_jornada_capacitacion(
+        clase,
+        ambito_from_tipo_servicio(host.tipo_servicio, host.servicio),
+      )
+    ) {
       setForm((prev) => ({ ...prev, id_sesion: id, selectedSesion: sesion }));
       return;
     }

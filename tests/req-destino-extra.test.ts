@@ -7,6 +7,7 @@ import {
   es_clase_pedido_externa,
   es_req_interna,
   osi_obligatoria,
+  precarga_jornada_capacitacion,
   trae_recursos_osi,
   usa_flujo_entrega_deposito,
 } from "../features/requisiciones/lib/req-destino";
@@ -22,6 +23,8 @@ describe("modalidad extra a una OSI", () => {
     assert.equal(es_clase_con_osi("servicio_extra"), true);
     assert.equal(trae_recursos_osi("servicio_extra"), false);
     assert.equal(trae_recursos_osi("servicio_directo"), true);
+    assert.equal(precarga_jornada_capacitacion("servicio_directo", "capacitacion"), true);
+    assert.equal(precarga_jornada_capacitacion("servicio_directo", "tecnico"), false);
   });
 
   it("es externa y no usa el flujo de depósito", () => {

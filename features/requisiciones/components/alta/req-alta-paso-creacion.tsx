@@ -7,7 +7,7 @@ import type {
 } from "@/types/requisiciones";
 import {
   es_clase_con_osi,
-  trae_recursos_osi,
+  precarga_jornada_capacitacion,
   type CajonPedido,
   type CatalogAmbitoPedido,
   type ClasePedido,
@@ -82,7 +82,9 @@ export function ReqAltaPasoCreacion({
       <div>
         <h2 className="text-lg font-semibold text-gray-900">Pedido</h2>
         <p className="mt-1 text-sm text-gray-600">
-          {clase === "servicio_directo"
+          {clase === "servicio_directo" && ambito === "tecnico"
+            ? "Pedido contra la OSI de servicio técnico. No trae la jornada de un curso (traslado, honorarios, informe). Añada lo que se va a gastar."
+            : clase === "servicio_directo"
             ? "Misma hoja de siempre: recursos de la OSI (horas × tarifa) y, si hace falta, ítems extra. Lo de depósito se activa en Revisar."
             : clase === "servicio_extra"
               ? "Pedido extra a la OSI: no trae nada de la OSI. Añada desde cero cada ítem que necesite (catálogo o suelto); todo cuenta como extra."
@@ -114,7 +116,7 @@ export function ReqAltaPasoCreacion({
         />
         <ReqAltaTablaDetalles
           modo="editar"
-          mostrar_osi={trae_recursos_osi(clase)}
+          mostrar_osi={precarga_jornada_capacitacion(clase, ambito)}
           osi_fixed={form.osi_fixed_items}
           on_fixed={set_fixed}
           lineas={lineas}

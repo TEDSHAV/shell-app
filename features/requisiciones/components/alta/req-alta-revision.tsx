@@ -11,7 +11,7 @@ import {
 import {
   deposito_stock_from_clase,
   es_clase_con_osi,
-  trae_recursos_osi,
+  precarga_jornada_capacitacion,
   type CajonPedido,
   type CatalogAmbitoPedido,
   type ClasePedido,
@@ -154,7 +154,7 @@ export function ReqAltaEstatusFinal({
         <ReqAltaCabecera form={form} clase={clase} modo="ver" />
         <ReqAltaTablaDetalles
           modo="ver"
-          mostrar_osi={trae_recursos_osi(clase)}
+          mostrar_osi={precarga_jornada_capacitacion(clase, ambito)}
           osi_fixed={form.osi_fixed_items}
           lineas={lineas}
           cajon={cajon}

@@ -64,6 +64,17 @@ export function trae_recursos_osi(
   return clase === "servicio_directo";
 }
 
+/**
+ * Esa precarga es la jornada de un curso (días de traslado, honorarios por hora, informe).
+ * Un servicio técnico no la usa: sus costos salen de la ECC, no del tarifario de capacitación.
+ */
+export function precarga_jornada_capacitacion(
+  clase: ClasePedido | string | null | undefined,
+  ambito: CatalogAmbitoPedido | null | undefined,
+): boolean {
+  return trae_recursos_osi(clase) && ambito !== "tecnico";
+}
+
 export function tipo_solicitud_from_clase(
   clase: ClasePedido,
 ): "Interno" | "Externo" {
