@@ -1,6 +1,5 @@
 import { LoginForm } from "@/components/login-form";
-import Image from "next/image";
-import logo from "@/app/logo.png";
+import { ChristmasLogo } from "@/components/shell/ChristmasLogo";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -54,12 +53,10 @@ export default async function Page({
         {/* Top: logo on white pill */}
         <div className="relative z-10 flex items-center gap-3">
           <div className="bg-white rounded-lg px-3 py-1.5 shadow-md">
-            <Image
-              src={logo}
-              alt="SHA de Venezuela, C.A."
+            <ChristmasLogo
               height={30}
               className="h-7 w-auto object-contain"
-              priority
+              hatClassName="-top-3.5 -right-4 w-6 h-6"
             />
           </div>
           <div className="w-px h-6 bg-white/20" />
@@ -96,12 +93,10 @@ export default async function Page({
 
             {/* Mobile-only logo */}
             <div className="lg:hidden flex items-center gap-3 mb-10">
-              <Image
-                src={logo}
-                alt="SHA de Venezuela, C.A."
+              <ChristmasLogo
                 height={32}
                 className="h-8 w-auto object-contain"
-                priority
+                hatClassName="-top-2.5 -right-3 w-6 h-6"
               />
             </div>
 

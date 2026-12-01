@@ -1,7 +1,6 @@
 import { CheckCircle2, Clock, Menu, X } from "lucide-react";
 import Link from "next/link";
-import Image from "next/image";
-import logo from "@/app/logo.png";
+import { ChristmasLogo } from "./ChristmasLogo";
 import { AppBreadcrumb } from "./AppBreadcrumb";
 import { AppNavigation } from "./AppNavigation";
 import { UserMenu } from "./UserMenu";
@@ -33,12 +32,10 @@ export const Navbar = ({
       </button>
 
       <Link href="/dashboard" className="flex items-center shrink-0">
-        <Image
-          src={logo}
-          alt="SHA de Venezuela, C.A."
+        <ChristmasLogo
           height={36}
           className="h-9 w-auto object-contain rounded-sm bg-white px-1.5 py-0.5 shadow-sm"
-          priority
+          hatClassName="-top-2 -right-2.5 w-6 h-6"
         />
       </Link>
 
