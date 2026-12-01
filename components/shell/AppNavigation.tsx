@@ -13,7 +13,6 @@ import {
   sort_header_group_apps,
 } from "@/config/apps";
 import { canAccessConsultaOSI } from "@/actions/osi";
-import { contar_recibos_por_ver } from "@/actions/nomina-recibos";
 import { AppConfig, AppGroupConfig } from "@/types";
 import {
   get_app_icon_style,
@@ -50,18 +49,7 @@ export const AppNavigation = ({ userRolesByApp = {}, globalRole, userDept }: App
     };
   }, []);
 
-  // Aviso de Nómina: recibos de este mes sin ver. Se pide una vez al cargar, sin sondeo.
-  const [recibosPorVer, setRecibosPorVer] = useState(0);
-  useEffect(() => {
-    let cancelled = false;
-    void contar_recibos_por_ver().then((n) => {
-      if (!cancelled) setRecibosPorVer(n);
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-  const badges: Record<string, number> = { nomina: recibosPorVer };
+  const badges: Record<string, number> = {};
 
   const canAccessApp = (app: AppConfig) =>
     can_access_shell_app(app, userRolesByApp, globalRole, userDept);

@@ -196,8 +196,7 @@ const administracionNominaNavGroup: NavGroup = {
     { label: "Otros pagos", path: "/apu/otros-pagos", href: "/presupuesto-mensual/apu/otros-pagos", icon: Landmark, requiredPermissions: ["nomina:ver"] },
     { label: "Empleados", path: "/apu/empleados/datos", href: "/presupuesto-mensual/apu/empleados/datos", icon: Users, requiredPermissions: ["nomina:ver"] },
     { label: "Configuración", path: "/apu/configuracion", href: "/presupuesto-mensual/apu/configuracion", icon: Settings, requiredPermissions: ["nomina:configurar"] },
-    // Cualquier trabajador: sus recibos (app «nomina»).
-    { label: "Mis recibos", path: "/apu/mis-recibos", href: "/nomina", icon: FileText },
+    { label: "Recibos", path: "/apu/recibos", href: "/presupuesto-mensual/apu/recibos", icon: FileText, requiredPermissions: ["nomina:ver"] },
   ],
 };
 
@@ -285,14 +284,13 @@ export const UTILIDADES_HEADER_APP_IDS = [
   "visitantes",
   "satisfaccion-clientes",
   "administracion",
-  "nomina",
 ] as const;
 
 /**
  * Apps del grupo Utilidades que no salen en su desplegable. «Presupuesto mensual» es la misma app que se abre desde
- * Administración (sus grupos Nómina y Presupuesto): una sola entrada. Sus rutas siguen funcionando.
+ * Administración. «Nómina» (Mis recibos) está oculta por ahora. Sus rutas siguen existiendo.
  */
-export const UTILIDADES_OCULTAS_APP_IDS = ["presupuesto-mensual"] as const;
+export const UTILIDADES_OCULTAS_APP_IDS = ["presupuesto-mensual", "nomina"] as const;
 
 export function get_header_group_id(app: AppConfig): string | undefined {
   return app.headerGroupId ?? app.groupId;

@@ -5,7 +5,6 @@ import logo from "@/app/logo.png";
 import { AppBreadcrumb } from "./AppBreadcrumb";
 import { AppNavigation } from "./AppNavigation";
 import { UserMenu } from "./UserMenu";
-import { NotificationsBell } from "./NotificationsBell";
 import { HelpCenterTrigger } from "@/components/help/help-center-trigger";
 import { DevDbBadge } from "@/components/shell/DevDbBadge";
 import { NavbarProps } from "@/types";
@@ -75,7 +74,6 @@ export const Navbar = ({
           userDept={userDept}
         />
         <HelpCenterTrigger />
-        <NotificationsBell />
         {userEmail && <UserMenu userEmail={userEmail} />}
       </div>
     </header>
