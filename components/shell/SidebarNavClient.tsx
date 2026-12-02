@@ -520,9 +520,7 @@ export function SidebarNavClient({
             currentApp,
             nav_paths,
           );
-          const isExpanded =
-            group_toggles[item.groupLabel] ??
-            (has_active || ted_area === "hub");
+          const isExpanded = group_toggles[item.groupLabel] ?? has_active;
 
           if (collapsible) {
             const GroupIcon = item.icon;

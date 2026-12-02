@@ -23,6 +23,8 @@ export type ReqTrazaInput = {
   id_osi: number;
   justificacion: string | null;
   analisis: AnalisisTraza | null;
+  /** Suma de las líneas de la requisición. El análisis del extra puede ir en cero. */
+  monto_pedido?: number | null;
 };
 
 export type OsiTrazaInput = {
@@ -32,6 +34,10 @@ export type OsiTrazaInput = {
   id_presupuesto: number | null;
   servicio?: string | null;
   empresa?: string | null;
+  /** Costo directo que la OSI dejó (traslado, honorarios, impresión, informe). */
+  costo?: number | null;
+  /** Nivel de descuento guardado en la OSI, si existe. */
+  nivel_guardado?: number | null;
 };
 
 export type EccTrazaInput = {
@@ -42,6 +48,7 @@ export type EccTrazaInput = {
   total?: number | null;
   costos_directos?: number | null;
   id_presupuesto: number | null;
+  id_trato?: number | null;
 };
 
 export type PptoTrazaInput = {
@@ -70,7 +77,12 @@ export type OsiTraza = {
   nro_osi: string;
   servicio: string;
   empresa: string;
+  /** Lo que cuestan las líneas previstas en la OSI. */
+  costo: number;
+  /** Nivel con el que quedó la OSI. */
   nivel: NivelSalud;
+  /** Nivel que dejan las requisiciones vivas. Puede ser peor que el de la OSI. */
+  nivel_requisiciones: NivelSalud;
   reqs: ReqTraza[];
   cierre: CierreDinero;
 };
@@ -84,6 +96,7 @@ export type EccTraza = {
   costos_directos: number | null;
   id_presupuesto: number | null;
   nro_presupuesto: string | null;
+  id_trato: number | null;
   nivel: NivelSalud;
   osis: OsiTraza[];
   cierre: CierreDinero;
@@ -129,15 +142,22 @@ function suma_cierre(reqs: ReqTraza[]): CierreDinero {
   );
 }
 
+function nivel_guardado(value: number | null | undefined): NivelSalud | null {
+  const n = Math.floor(Number(value));
+  if (n === 0 || n === 1 || n === 2 || n === 3) return n;
+  return null;
+}
+
 function a_req(row: ReqTrazaInput): ReqTraza {
   const analisis = row.analisis;
   const nivel = nivel_salud_de_analisis(analisis);
   const estatus = row.estatus_admin || "pendiente";
+  const pedido = num(row.monto_pedido);
   return {
     id: row.id,
     solicitante: row.solicitante?.trim() || "Sin solicitante",
     estatus_admin: estatus,
-    cost_req: num(analisis?.cost_req),
+    cost_req: pedido > 0 ? pedido : num(analisis?.cost_req),
     cost_osi: num(analisis?.cost_osi),
     extra: num(analisis?.extra),
     from_pool: num(analisis?.from_pool),
@@ -185,7 +205,9 @@ export function agrupar_trazabilidad(params: {
         nro_osi: meta?.nro || String(id_osi),
         servicio: meta?.servicio?.trim() || "",
         empresa: meta?.empresa?.trim() || "",
-        nivel: peor_nivel(ordenadas),
+        costo: num(meta?.costo) || num(ordenadas.reduce((sum, req) => sum + req.cost_osi, 0)),
+        nivel: nivel_guardado(meta?.nivel_guardado) ?? peor_nivel(ordenadas),
+        nivel_requisiciones: peor_nivel(ordenadas),
         reqs: ordenadas,
         cierre: suma_cierre(ordenadas),
       };
@@ -214,10 +236,11 @@ export function agrupar_trazabilidad(params: {
       costos_directos: ecc?.costos_directos ?? null,
       id_presupuesto,
       nro_presupuesto: ppto?.nro ?? (id_presupuesto != null ? String(id_presupuesto) : null),
+      id_trato: ecc?.id_trato ?? null,
       osis: osi_cards,
       cierre,
       nivel: peor_nivel(osi_cards.flatMap((osi) => osi.reqs)),
-      tiene_ultimo_nivel: osi_cards.some((osi) => osi.nivel === 0),
+      tiene_ultimo_nivel: osi_cards.some((osi) => osi.nivel_requisiciones === 0),
     };
   });
 
