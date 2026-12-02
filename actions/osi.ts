@@ -677,8 +677,14 @@ export async function getOSIPreviewBundle(
     const clase_ecc = String(
       (view_row as Record<string, unknown>).clase_ecc ?? "",
     ).toLowerCase();
+    const tipo_servicio = String(
+      (view_row as Record<string, unknown>).tipo_servicio ?? "",
+    )
+      .normalize("NFD")
+      .replace(/[\u0300-\u036f]/g, "")
+      .toLowerCase();
     const is_cap =
-      clase_ecc !== "consolidada" && tipoServicio.includes("CAPACITACION");
+      clase_ecc !== "consolidada" && tipo_servicio.includes("capacitacion");
     const visibility_formato = is_cap ? "capacitacion" : "servicios_tecnicos";
     const visibility_config =
       visibility_by_formato.get(visibility_formato) ?? null;
