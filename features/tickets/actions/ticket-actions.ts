@@ -96,6 +96,26 @@ function revalidate_tickets() {
   revalidatePath("/ted/planificacion/tareas");
 }
 
+export async function link_ticket_to_tarea(
+  supabase: Awaited<ReturnType<typeof createAdminClient>>,
+  ticket_id: number,
+  tarea_id: number,
+  user_id: number | null,
+) {
+  await supabase
+    .from("ted_plan_tickets" as never)
+    .update({ tarea_id, estado: "planificado" } as never)
+    .eq("id", ticket_id);
+  await add_evento(
+    supabase,
+    ticket_id,
+    "planificado",
+    "Llevado al mes",
+    user_id,
+  );
+  revalidate_tickets();
+}
+
 async function add_evento(
   supabase: Awaited<ReturnType<typeof createAdminClient>>,
   ticket_id: number,
