@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronDown, FileDown, Link2, Sheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -58,11 +59,14 @@ export function InformeWorkspace({
   data,
   read_only = false,
   snapshot_at = null,
+  abrir_en_mes = false,
 }: {
   data: InformeMonth;
   read_only?: boolean;
   snapshot_at?: string | null;
+  abrir_en_mes?: boolean;
 }) {
+  const router = useRouter();
   const [tab, set_tab] = useState<InformeTabId>("general");
   const [export_busy, set_export_busy] = useState<ExportKind | null>(null);
   const [share_url, set_share_url] = useState<string | null>(null);
@@ -375,7 +379,13 @@ export function InformeWorkspace({
                       <button
                         type="button"
                         className="flex w-full flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                        onClick={() =>
+                        onClick={() => {
+                          if (abrir_en_mes) {
+                            router.push(
+                              `/ted/planificacion/mes?mes=${data.mes}&tarea=${tarea.id}`,
+                            );
+                            return;
+                          }
                           set_view_tarea({
                             tarea: {
                               ...tarea,
@@ -383,8 +393,8 @@ export function InformeWorkspace({
                                 tarea.objetivo_titulo ?? objetivo.titulo,
                             },
                             app_nombre: objetivo.app_nombre,
-                          })
-                        }
+                          });
+                        }}
                       >
                         <span className="min-w-0 flex-1 font-medium">
                           {tarea.titulo}
@@ -434,13 +444,19 @@ export function InformeWorkspace({
                     <button
                       type="button"
                       className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm transition hover:border-violet-200 hover:bg-violet-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                      onClick={() =>
+                      onClick={() => {
+                        if (abrir_en_mes && item.tarea) {
+                          router.push(
+                            `/ted/planificacion/mes?mes=${data.mes}&tarea=${item.tarea.id}`,
+                          );
+                          return;
+                        }
                         set_view_tarea({
                           tarea: item.tarea!,
                           app_nombre: item.app_nombre,
                           modulo_nombre: item.modulo_nombre,
-                        })
-                      }
+                        });
+                      }}
                     >
                       {row}
                     </button>

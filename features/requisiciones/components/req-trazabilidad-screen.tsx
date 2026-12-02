@@ -4,18 +4,35 @@ import { useMemo, useState } from "react";
 import { Search } from "lucide-react";
 
 import type { EccTrazaVista, TrazabilidadVista } from "@/features/requisiciones/actions/req-trazabilidad";
-import type { NivelSalud } from "@/features/requisiciones/lib/req-trazabilidad";
+import {
+  carpetas_trazabilidad,
+  type ModoCarpeta,
+  type NivelSalud,
+} from "@/features/requisiciones/lib/req-trazabilidad";
 
-import { CarpetaEcc } from "./trazabilidad/carpeta-ecc";
+import { CarpetaTraza } from "./trazabilidad/carpeta-ecc";
 import { nombre_nivel, tono_nivel, usd } from "./trazabilidad/formato";
 
 const NIVELES: NivelSalud[] = [3, 2, 1, 0];
+const MODOS: Array<{ id: ModoCarpeta; label: string }> = [
+  { id: "trato", label: "Trato" },
+  { id: "presupuesto", label: "Presupuesto" },
+  { id: "ecc", label: "ECC" },
+  { id: "osi", label: "OSI" },
+  { id: "requisicion", label: "Requisición" },
+];
 
 function texto(tarjeta: EccTrazaVista): string {
   return [
     tarjeta.nro_ecc,
     tarjeta.nro_presupuesto,
-    ...tarjeta.osis.flatMap((osi) => [osi.nro_osi, osi.servicio, osi.empresa, ...osi.reqs.map((req) => req.solicitante)]),
+    ...tarjeta.osis.flatMap((osi) => [
+      osi.nro_osi,
+      osi.servicio,
+      osi.empresa,
+      String(tarjeta.id_trato ?? ""),
+      ...osi.reqs.map((req) => `${req.id} ${req.solicitante}`),
+    ]),
   ]
     .filter(Boolean)
     .join(" ")
@@ -25,6 +42,7 @@ function texto(tarjeta: EccTrazaVista): string {
 export function ReqTrazabilidadScreen({ data }: { data: TrazabilidadVista }) {
   const [busca, setBusca] = useState("");
   const [solo_ultimo, setSoloUltimo] = useState(false);
+  const [modo, setModo] = useState<ModoCarpeta>("ecc");
   const q = busca.trim().toLowerCase();
 
   const tarjetas = useMemo(() => {
@@ -35,6 +53,7 @@ export function ReqTrazabilidadScreen({ data }: { data: TrazabilidadVista }) {
     });
   }, [data.tarjetas, q, solo_ultimo]);
 
+  const carpetas = useMemo(() => carpetas_trazabilidad(tarjetas, modo), [tarjetas, modo]);
   const total = data.tarjetas.reduce((sum, tarjeta) => sum + Number(tarjeta.total ?? 0), 0);
 
   return (
@@ -51,12 +70,28 @@ export function ReqTrazabilidadScreen({ data }: { data: TrazabilidadVista }) {
       </p>
 
       <div className="grid gap-2 sm:grid-cols-3">
-        <Resumen etiqueta="Carpetas ECC" valor={String(data.tarjetas.length)} />
+        <Resumen etiqueta="Carpetas" valor={String(carpetas.length)} />
         <Resumen etiqueta="Total de las ECC" valor={usd(total)} />
         <Resumen etiqueta="Requisiciones en N0" valor={String(data.conteo[0])} />
       </div>
 
       <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap gap-1" role="group" aria-label="Agrupar carpetas">
+          {MODOS.map((opcion) => (
+            <button
+              key={opcion.id}
+              type="button"
+              onClick={() => setModo(opcion.id)}
+              className={`h-10 rounded-lg px-3 text-sm font-semibold ${
+                modo === opcion.id
+                  ? "bg-amber-800 text-white"
+                  : "bg-white text-slate-700 ring-1 ring-slate-200"
+              }`}
+            >
+              {opcion.label}
+            </button>
+          ))}
+        </div>
         <label className="relative min-w-[220px] flex-1">
           <Search className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" aria-hidden />
           <input
@@ -82,18 +117,14 @@ export function ReqTrazabilidadScreen({ data }: { data: TrazabilidadVista }) {
         <p className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-sm text-rose-800">{data.error}</p>
       ) : null}
 
-      {tarjetas.length === 0 ? (
+      {carpetas.length === 0 ? (
         <p className="rounded-lg border border-slate-200 bg-white px-4 py-6 text-sm text-slate-600">
           No hay carpetas para esta búsqueda.
         </p>
       ) : (
         <div className="space-y-3">
-          {tarjetas.map((tarjeta, index) => (
-            <CarpetaEcc
-              key={tarjeta.id_ecc ?? `sin-${tarjeta.osis[0]?.id_osi ?? index}`}
-              tarjeta={tarjeta}
-              abierta={!q && index === 0}
-            />
+          {carpetas.map((carpeta, index) => (
+            <CarpetaTraza key={carpeta.clave} carpeta={carpeta} abierta={!q && index === 0} />
           ))}
         </div>
       )}

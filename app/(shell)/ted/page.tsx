@@ -1,18 +1,13 @@
 import { redirect } from "next/navigation";
 import Link from "next/link";
 import {
-  Code2,
-  Github,
-  ExternalLink,
-  BookOpen,
-  Terminal,
   Bell,
-  Users,
-  UserPlus,
-  UserCheck,
+  ClipboardList,
+  Code2,
+  ExternalLink,
   LayoutList,
   Target,
-  Shield,
+  UserPlus,
 } from "lucide-react";
 import { canAccessTedApp, isTedMember, isPlanGerenciaUser } from "@/actions/ted";
 import { cookies } from "next/headers";
@@ -43,90 +38,44 @@ export default async function TedPage() {
 
   const resources = [
     {
-      icon: LayoutList,
-      title: "Planificación",
-      description:
-        "Mapa de apps, módulos, tareas e inbox TED.",
-      href: "/ted/planificacion",
-      external: false,
-      disabled: false,
-    },
-    {
       icon: Target,
       title: "Objetivos",
-      description: "Compromiso del periodo y cómo se cubre.",
+      description: "Bandeja, mes y cierre del periodo.",
       href: "/ted/planificacion/objetivos",
       external: false,
       disabled: false,
     },
     {
-      icon: Users,
-      title: "Manejo de usuarios",
-      description: "Crear cuentas nuevas y restablecer contraseñas.",
-      href: "/ted/usuarios",
-      external: false,
-      disabled: false,
-    },
-    {
-      icon: Shield,
-      title: "Accesos y roles",
-      description:
-        "Catálogo authprisma: apps, roles, permisos y asignación por persona.",
-      href: "/ted/usuarios/accesos",
+      icon: LayoutList,
+      title: "Estructura",
+      description: "Apps y pendientes, versiones y correos del plan.",
+      href: "/ted/planificacion/estructura",
       external: false,
       disabled: false,
     },
     {
       icon: UserPlus,
-      title: "Solicitudes RRHH",
-      description:
-        "Solicitudes de creación, desactivación, reactivación, restablecimiento de contraseña, cambio de email y permisos enviadas desde Recursos Humanos.",
-      href: "/ted/rh-solicitudes",
+      title: "Usuarios",
+      description: "Cuentas, accesos y roles.",
+      href: "/ted/usuarios",
       external: false,
       disabled: false,
     },
     {
       icon: Bell,
       title: "Notificaciones",
-      description:
-        "Catálogo de eventos notify y configuración de destinatarios por app.",
+      description: "Catálogo, avisos por usuario y asistencia.",
       href: "/ted/notificaciones",
       external: false,
       disabled: false,
     },
     {
-      icon: UserCheck,
-      title: "Control de Asistencia",
-      description:
-        "Registro matutino de usuarios conectados por departamento y reporte diario 8:30 AM.",
-      href: "/ted/asistencia",
+      icon: ClipboardList,
+      title: "Requisiciones",
+      description: "Nueva requisición, las mías e inventario.",
+      href: "/requisiciones?from=ted",
       external: false,
       disabled: false,
-    },
-    {
-      icon: Github,
-      title: "Repositorios",
-      description: "Acceso a los repositorios de la organización.",
-      href: process.env.NEXT_PUBLIC_TED_GITHUB_URL || "#",
-      external: true,
-      disabled: true,
-    },
-    {
-      icon: BookOpen,
-      title: "Manual del sistema",
-      description:
-        "Guía general, roles por aplicación y acceso a los manuals de cada app.",
-      href: "/manual",
-      external: false,
-      disabled: false,
-    },
-    {
-      icon: Terminal,
-      title: "Herramientas",
-      description: "Accesos rápidos a herramientas y entornos.",
-      href: process.env.NEXT_PUBLIC_TED_TOOLS_URL || "#",
-      external: true,
-      disabled: true,
     },
   ];
 

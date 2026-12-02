@@ -53,6 +53,13 @@ export function TareaFormDialog({
   preset_app_id,
   preset_modulo_id,
   preset_objetivo_id = null,
+  preset_titulo = "",
+  preset_descripcion = "",
+  preset_origen = null,
+  preset_asignado_id = null,
+  preset_ticket_id = null,
+  objetivo_choices = [],
+  start_editing = false,
   tarea,
   usuarios,
   view_only = false,
@@ -65,6 +72,13 @@ export function TareaFormDialog({
   preset_app_id: number | null;
   preset_modulo_id: number | null;
   preset_objetivo_id?: number | null;
+  preset_titulo?: string;
+  preset_descripcion?: string;
+  preset_origen?: PlanTarea["origen"] | null;
+  preset_asignado_id?: number | null;
+  preset_ticket_id?: number | null;
+  objetivo_choices?: Array<{ id: number | null; label: string }>;
+  start_editing?: boolean;
   tarea: PlanTarea | null;
   usuarios: PlanUsuarioOption[];
   view_only?: boolean;
@@ -72,7 +86,7 @@ export function TareaFormDialog({
   onSaved: () => void;
 }) {
   const [mode, set_mode] = useState<"ver" | "editar" | "completar">(
-    tarea ? "ver" : "editar",
+    tarea && !start_editing ? "ver" : "editar",
   );
   const [app_ids, set_app_ids] = useState(() =>
     seed_app_ids(apps, all_modulos, preset_app_id, preset_modulo_id, tarea),
@@ -85,14 +99,16 @@ export function TareaFormDialog({
         : [],
   );
   const [nuevo_modulo, set_nuevo_modulo] = useState("");
-  const [titulo, set_titulo] = useState(tarea?.titulo ?? "");
+  const [titulo, set_titulo] = useState(tarea?.titulo ?? preset_titulo);
   const [descripcion, set_descripcion] = useState(
-    hydrate_descripcion(tarea?.descripcion, tarea?.checklist),
+    tarea
+      ? hydrate_descripcion(tarea.descripcion, tarea.checklist)
+      : preset_descripcion,
   );
   const [origen, set_origen] = useState(
-    tarea?.origen ?? default_new_origen(),
+    tarea?.origen ?? preset_origen ?? default_new_origen(),
   );
-  const [objetivo_id] = useState(
+  const [objetivo_id, set_objetivo_id] = useState<number | null>(
     tarea?.objetivo_id ?? preset_objetivo_id ?? null,
   );
   const [no_solicitada, set_no_solicitada] = useState(
@@ -123,7 +139,11 @@ export function TareaFormDialog({
   );
   const [asignado_ids, set_asignado_ids] = useState<number[]>(
     tarea?.asignados?.map((person) => person.usuario_id) ??
-      (tarea?.asignado_id ? [tarea.asignado_id] : []),
+      (tarea?.asignado_id
+        ? [tarea.asignado_id]
+        : preset_asignado_id
+          ? [preset_asignado_id]
+          : []),
   );
   const [sync_avance, set_sync_avance] = useState(
     Boolean(tarea?.sync_avance_checklist),
@@ -179,6 +199,7 @@ export function TareaFormDialog({
       sync_avance_checklist: sync_avance,
       checklist: tarea?.checklist ?? [],
       objetivo_id,
+      ticket_id: tarea ? null : preset_ticket_id,
     });
     set_saving(false);
     if (!result.ok) {
@@ -343,6 +364,28 @@ export function TareaFormDialog({
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
         </PlanSection>
       ) : (
+        <>
+          {objetivo_choices.length > 0 ? (
+            <div className="mb-4 flex flex-wrap gap-2">
+              {objetivo_choices.map((choice) => {
+                const active = objetivo_id === choice.id;
+                return (
+                  <button
+                    key={choice.label}
+                    type="button"
+                    onClick={() => set_objetivo_id(choice.id)}
+                    className={
+                      active
+                        ? "rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white"
+                        : "rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600"
+                    }
+                  >
+                    {choice.label}
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         <TareaEditForm
           apps={apps}
           all_modulos={all_modulos}
@@ -380,6 +423,7 @@ export function TareaFormDialog({
           on_asignados={set_asignado_ids}
           on_sync_avance={set_sync_avance}
         />
+        </>
       )}
     </PlanModal>
   );

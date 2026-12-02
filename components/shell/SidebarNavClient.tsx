@@ -26,6 +26,11 @@ import { useMobileSidebar } from "./MobileSidebarContext";
 import { useSidebarCollapse } from "./Sidebar";
 import { NavLink, NavGroup, AppConfig, AppGroupConfig } from "@/types";
 import {
+  TED_PERM_USUARIOS,
+  TED_ROLE_GERENCIA,
+  TED_ROLE_OPERATOR,
+} from "@/lib/ted-slugs";
+import {
   is_modified_click,
   navigate_shell_iframe_href,
   useShellPathname,
@@ -106,9 +111,10 @@ function is_group_collapsible(
 
 function resolve_reportes_department(
   pathname: string,
-): "negocios" | "marketing" | null {
+): "negocios" | "marketing" | "administracion" | null {
   if (pathname === "/reportes" || pathname === "/reportes/") return null;
   if (pathname.startsWith("/reportes/marketing")) return "marketing";
+  if (pathname.startsWith("/reportes/administracion")) return "administracion";
   if (
     pathname.startsWith("/reportes/presupuestos") ||
     pathname.startsWith("/reportes/cierres") ||
@@ -127,7 +133,9 @@ function resolve_ted_area(
   if (
     pathname.startsWith("/ted/planificacion/objetivos") ||
     pathname.startsWith("/ted/planificacion/cubrir") ||
-    pathname.startsWith("/ted/planificacion/informe")
+    pathname.startsWith("/ted/planificacion/mes") ||
+    pathname.startsWith("/ted/planificacion/informe") ||
+    pathname.startsWith("/ted/planificacion/cierre")
   ) {
     return "objetivos";
   }
@@ -407,6 +415,15 @@ export function SidebarNavClient({
     if (link.requiresRequisicionesGestion && !canAccessRequisicionesGestion) {
       return false;
     }
+    if (link.requiresTrazabilidad) {
+      const ted_role = (userRolesByApp["ted"] ?? "").toLowerCase();
+      const ted_perms = userPermsByApp["ted"] ?? [];
+      const ve =
+        ted_role === TED_ROLE_GERENCIA ||
+        ted_role === TED_ROLE_OPERATOR ||
+        ted_perms.includes(TED_PERM_USUARIOS);
+      if (!ve) return false;
+    }
     const lowerRole = userRole?.toLowerCase() || globalRole?.toLowerCase();
     if (
       link.excludeRoles?.some(
@@ -503,7 +520,9 @@ export function SidebarNavClient({
               ? " · Negocios"
               : reportes_department === "marketing"
                 ? " · Marketing"
-                : ""}
+                : reportes_department === "administracion"
+                  ? " · Administración"
+                  : ""}
           </span>
         </div>
       )}
@@ -518,9 +537,7 @@ export function SidebarNavClient({
             currentApp,
             nav_paths,
           );
-          const isExpanded =
-            group_toggles[item.groupLabel] ??
-            (has_active || ted_area === "hub");
+          const isExpanded = group_toggles[item.groupLabel] ?? has_active;
 
           if (collapsible) {
             const GroupIcon = item.icon;

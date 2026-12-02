@@ -133,10 +133,10 @@ export function ObjetivoCard({
           {objetivo.tarea_count === 1 ? "tarea" : "tareas"}
         </p>
         <Link
-          href={`/ted/planificacion/cubrir?mes=${mes}`}
+          href={`/ted/planificacion/mes?mes=${mes}`}
           className="text-xs font-semibold text-violet-700 hover:underline"
         >
-          Ver en Cubrir
+          Ver en el mes
         </Link>
         {can_write ? (
           <Link

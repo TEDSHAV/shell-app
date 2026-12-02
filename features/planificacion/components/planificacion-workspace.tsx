@@ -27,6 +27,7 @@ import { PlanActionsMenu } from "./plan-actions-menu";
 import { PlanShareModal } from "./plan-share-modal";
 import { PrismaKpiStrip } from "./prisma-kpi-strip";
 import { flatten_plan_tasks } from "../lib/flatten-plan-tasks";
+import { pending_without_date, PlanUndatedList } from "./plan-undated-list";
 import { download_plan_overview_pdf } from "../lib/download-plan-pdf";
 import { prisma_kpis_from_tareas, prisma_plan_rango } from "../lib/prisma-kpis";
 import { place_plan_tarea_trimestre } from "../actions/tarea-actions";
@@ -46,7 +47,7 @@ export function PlanificacionWorkspace({
 }) {
   const router = useRouter();
   const years = useMemo(() => list_years(apps), [apps]);
-  const [tab, set_tab] = useState<"lista" | "gantt">("lista");
+  const [tab, set_tab] = useState<"lista" | "gantt" | "sin_fecha">("lista");
   const [query, set_query] = useState<PlanQuery>({
     salud: "Todos",
     anio: current_ve_year(),
@@ -97,6 +98,11 @@ export function PlanificacionWorkspace({
     }
     return map;
   }, [apps, query]);
+
+  const undated = useMemo(
+    () => pending_without_date(flatten_plan_tasks(apps)),
+    [apps],
+  );
 
   const prisma_kpis = useMemo(
     () =>
@@ -248,6 +254,18 @@ export function PlanificacionWorkspace({
               <CalendarRange className="h-3.5 w-3.5" />
               Roadmap Temporal
             </button>
+            <button
+              type="button"
+              onClick={() => set_tab("sin_fecha")}
+              className={`${tab_btn} ${
+                tab === "sin_fecha"
+                  ? "bg-slate-900 text-white"
+                  : "text-slate-400 hover:text-slate-700"
+              }`}
+            >
+              Sin fecha
+              <span className="tabular-nums">{undated.length}</span>
+            </button>
           </div>
         ) : null}
         {read_only ? (
@@ -321,7 +339,21 @@ export function PlanificacionWorkspace({
         />
       ) : null}
 
-      {read_only || tab === "lista" ? (
+      {!read_only && tab === "sin_fecha" ? (
+        <PlanUndatedList
+          items={undated}
+          on_open={(item) => {
+            for (const app of apps) {
+              const modulo = app.modulos.find(
+                (row) => row.id === item.tarea.modulo_id,
+              );
+              if (!modulo) continue;
+              open_edit_tarea(app, modulo, item.tarea);
+              return;
+            }
+          }}
+        />
+      ) : read_only || tab === "lista" ? (
         <div className="space-y-2">
           <PlanWorkspaceAppList
             empty={empty}
