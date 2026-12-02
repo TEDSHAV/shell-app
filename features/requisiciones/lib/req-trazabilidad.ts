@@ -247,3 +247,120 @@ export function agrupar_trazabilidad(params: {
   tarjetas.sort((a, b) => b.nro_ecc.localeCompare(a.nro_ecc, "es", { numeric: true }));
   return { conteo, tarjetas };
 }
+
+export type ModoCarpeta = "trato" | "presupuesto" | "ecc" | "osi" | "requisicion";
+
+export type PiezaCarpeta<T extends EccTraza> = {
+  ecc: T;
+  osi: OsiTraza;
+  reqs: ReqTraza[];
+};
+
+export type CarpetaTrazabilidad<T extends EccTraza> = {
+  clave: string;
+  titulo: string;
+  detalle: string;
+  nivel: NivelSalud;
+  rotulo_total: string;
+  total: number | null;
+  piezas: PiezaCarpeta<T>[];
+};
+
+function suma_totales<T extends EccTraza>(tarjetas: T[]): number | null {
+  const vistos = new Set<string>();
+  let total = 0;
+  let alguno = false;
+  for (const tarjeta of tarjetas) {
+    const clave = String(tarjeta.id_ecc ?? tarjeta.nro_ecc);
+    if (vistos.has(clave) || tarjeta.total == null) continue;
+    vistos.add(clave);
+    total = num(total + tarjeta.total);
+    alguno = true;
+  }
+  return alguno ? total : null;
+}
+
+/** Reagrupa las ECC ya armadas. No vuelve a calcular montos ni niveles. */
+export function carpetas_trazabilidad<T extends EccTraza>(
+  tarjetas: T[],
+  modo: ModoCarpeta,
+): CarpetaTrazabilidad<T>[] {
+  if (modo === "ecc") {
+    return tarjetas.map((ecc) => ({
+      clave: `ecc-${ecc.id_ecc ?? ecc.nro_ecc}`,
+      titulo: `ECC ${ecc.nro_ecc}`,
+      detalle: ecc.nro_presupuesto ? `Presupuesto ${ecc.nro_presupuesto}` : "Sin presupuesto",
+      nivel: ecc.nivel,
+      rotulo_total: "Total ECC",
+      total: ecc.total,
+      piezas: ecc.osis.map((osi) => ({ ecc, osi, reqs: osi.reqs })),
+    }));
+  }
+
+  if (modo === "osi") {
+    return tarjetas.flatMap((ecc) =>
+      ecc.osis.map((osi) => ({
+        clave: `osi-${osi.id_osi}`,
+        titulo: `OSI ${osi.nro_osi}`,
+        detalle: [osi.empresa, osi.servicio, `ECC ${ecc.nro_ecc}`].filter(Boolean).join(" · "),
+        nivel: osi.nivel_requisiciones,
+        rotulo_total: "Costo OSI",
+        total: osi.costo,
+        piezas: [{ ecc, osi, reqs: osi.reqs }],
+      })),
+    );
+  }
+
+  if (modo === "requisicion") {
+    return tarjetas.flatMap((ecc) =>
+      ecc.osis.flatMap((osi) =>
+        osi.reqs.map((req) => ({
+          clave: `req-${req.id}`,
+          titulo: `Requisición ${req.id}`,
+          detalle: `${req.solicitante} · OSI ${osi.nro_osi} · ECC ${ecc.nro_ecc}`,
+          nivel: req.nivel,
+          rotulo_total: "Pedido",
+          total: req.cost_req,
+          piezas: [{ ecc, osi, reqs: [req] }],
+        })),
+      ),
+    );
+  }
+
+  const grupos = new Map<string, T[]>();
+  for (const tarjeta of tarjetas) {
+    const clave =
+      modo === "presupuesto"
+        ? `ppto-${tarjeta.id_presupuesto ?? "sin"}`
+        : `trato-${tarjeta.id_trato ?? "sin"}`;
+    const lista = grupos.get(clave) ?? [];
+    lista.push(tarjeta);
+    grupos.set(clave, lista);
+  }
+
+  return [...grupos.entries()].map(([clave, lista]) => {
+    const primero = lista[0];
+    const piezas = lista.flatMap((ecc) => ecc.osis.map((osi) => ({ ecc, osi, reqs: osi.reqs })));
+    const nivel = peor_nivel(piezas.flatMap((pieza) => pieza.reqs));
+    if (modo === "presupuesto") {
+      return {
+        clave,
+        titulo: primero.nro_presupuesto ? `Presupuesto ${primero.nro_presupuesto}` : "Sin presupuesto",
+        detalle: `${lista.length} ECC`,
+        nivel,
+        rotulo_total: "Total de las ECC",
+        total: suma_totales(lista),
+        piezas,
+      };
+    }
+    return {
+      clave,
+      titulo: primero.id_trato ? `Trato ${primero.id_trato}` : "Sin trato",
+      detalle: primero.osis[0]?.empresa || `${lista.length} ECC`,
+      nivel,
+      rotulo_total: "Total de las ECC",
+      total: suma_totales(lista),
+      piezas,
+    };
+  });
+}

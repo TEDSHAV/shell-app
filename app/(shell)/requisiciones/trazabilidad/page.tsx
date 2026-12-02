@@ -23,8 +23,8 @@ export default async function TrazabilidadRequisicionesPage() {
         </p>
         <h1 className="mt-1 text-2xl font-bold text-gray-900">Trazabilidad del dinero</h1>
         <p className="mt-1 max-w-2xl text-sm text-gray-600">
-          Cada carpeta es una ECC. Ábrela: arriba está su total, adentro cada
-          OSI se compara con esa ECC y al final está la requisición.
+          Cada carpeta compara la ECC, la OSI y la requisición. El nivel se ve en
+          las tres y, al final, cómo quedó.
         </p>
       </div>
       <ReqTrazabilidadScreen data={data} />

@@ -1,7 +1,7 @@
 "use server";
 
 import { isPlanGerenciaUser, isTedMember } from "@/actions/ted";
-import { getAppById } from "@/config/apps";
+import { sum_osi_req_slice, sum_req_direct_cost } from "@/lib/osi-req-cost-gate";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
   agrupar_trazabilidad,
@@ -49,6 +49,8 @@ type FilaReq = {
   id_osi: number | null;
   aumento_costos_justificacion: string | null;
   aumento_costos_analisis: AnalisisTraza | null;
+  osi_fixed_items: unknown;
+  additional_items: unknown;
 };
 
 /** Gerencia de TED y el operador admin TED. El resto de Administración no entra. */
@@ -72,7 +74,7 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
     const { data, error } = await admin
       .from("requisiciones")
       .select(
-        "id,solicitante,estatus_admin,clase_pedido,tipo_solicitud,id_osi,aumento_costos_justificacion,aumento_costos_analisis",
+        "id,solicitante,estatus_admin,clase_pedido,tipo_solicitud,id_osi,aumento_costos_justificacion,aumento_costos_analisis,osi_fixed_items,additional_items",
       )
       .is("deleted_at", null)
       .not("id_osi", "is", null)
@@ -95,9 +97,21 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
         .select("id,nro_osi_secuencial,id_ecc,id_presupuesto")
         .in("id", lote);
       if (osi_error) throw new Error(osi_error.message);
+      const niveles = await admin
+        .from("ejecucion_osi")
+        .select("id,nivel_descuento_utilidad" as "id")
+        .in("id", lote);
+      const nivel_por_id = new Map(
+        ((niveles.data || []) as unknown as Array<{
+          id: number;
+          nivel_descuento_utilidad: number | null;
+        }>).map((fila) => [fila.id, fila.nivel_descuento_utilidad]),
+      );
       const { data: vistas, error: vista_error } = await admin
-        .from("v_osi_lista")
-        .select("id_osi,nro_osi,servicio,nombre_empresa")
+        .from("v_osi_formato_completo")
+        .select(
+          "id_osi,nro_osi,servicio,nombre_empresa,costo_honorarios_instructor,costo_impresion_material,costo_traslado,traslado_externo",
+        )
         .in("id_osi", lote);
       if (vista_error) throw new Error(vista_error.message);
       const vista_por_id = new Map(
@@ -112,6 +126,8 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
           id_presupuesto: fila.id_presupuesto,
           servicio: vista?.servicio ?? null,
           empresa: vista?.nombre_empresa ?? null,
+          costo: sum_osi_req_slice(vista),
+          nivel_guardado: nivel_por_id.get(fila.id) ?? null,
         };
       });
     });
@@ -121,7 +137,7 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
       ? await por_lotes(ecc_ids, async (lote) => {
           const { data: filas, error: ecc_error } = await admin
             .from("ecc_encabezado")
-            .select("id,nro_ecc,id_presupuesto_aprobado")
+            .select("id,nro_ecc,id_presupuesto_aprobado,id_trato")
             .in("id", lote);
           if (ecc_error) throw new Error(ecc_error.message);
           const { data: totales, error: tot_error } = await admin
@@ -138,6 +154,7 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
             total: tot.get(fila.id)?.total_general ?? null,
             costos_directos: tot.get(fila.id)?.subtotal_costos_directos ?? null,
             id_presupuesto: fila.id_presupuesto_aprobado,
+            id_trato: fila.id_trato,
           }));
         })
       : [];
@@ -172,6 +189,10 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
         id_osi: row.id_osi as number,
         justificacion: row.aumento_costos_justificacion,
         analisis: row.aumento_costos_analisis,
+        monto_pedido: sum_req_direct_cost({
+          osi_fixed_items: Array.isArray(row.osi_fixed_items) ? row.osi_fixed_items : [],
+          additional_items: Array.isArray(row.additional_items) ? row.additional_items : [],
+        }),
       })),
       osis,
       eccs: encabezados,

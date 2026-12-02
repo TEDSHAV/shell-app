@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
-import { agrupar_trazabilidad } from "../features/requisiciones/lib/req-trazabilidad";
+import { agrupar_trazabilidad, carpetas_trazabilidad } from "../features/requisiciones/lib/req-trazabilidad";
 
 describe("agrupar_trazabilidad", () => {
   it("agrupa ECC, presupuesto y OSI, y el cierre ignora la rechazada", () => {
@@ -56,10 +56,38 @@ describe("agrupar_trazabilidad", () => {
     assert.equal(tarjeta.tiene_ultimo_nivel, true);
     assert.equal(tarjeta.nivel, 0);
     assert.equal(tarjeta.osis[0].nivel, 0);
+    assert.equal(tarjeta.osis[0].reqs[0].cost_req, 140);
     assert.equal(tarjeta.osis[0].nro_osi, "3586");
     assert.equal(tarjeta.osis[0].reqs[0].id, 2);
     assert.equal(tarjeta.cierre.extra, 40);
     assert.equal(tarjeta.cierre.desde_utilidad, 20);
     assert.equal(tarjeta.cierre.perdida, 0);
+    const por_req = carpetas_trazabilidad(data.tarjetas, "requisicion");
+    assert.equal(por_req.length, 2);
+    assert.equal(por_req[0].piezas[0].reqs.length, 1);
+  });
+
+  it("usa el monto de las líneas cuando el análisis del extra está en cero", () => {
+    const data = agrupar_trazabilidad({
+      reqs: [
+        {
+          id: 105,
+          solicitante: "Francis",
+          estatus_admin: "procesada",
+          id_osi: 3409,
+          justificacion: null,
+          analisis: { extra: 0, cost_req: 0, cost_osi: 0, level: 3, escala: "salud" },
+          monto_pedido: 102,
+        },
+      ],
+      osis: [{ id: 3409, nro: "3409", id_ecc: 1231, id_presupuesto: 4, costo: 102, nivel_guardado: 3 }],
+      eccs: [{ id: 1231, nro: "1231", utilidad: 65.15, gadmin: 262.5, total: 610.18, costos_directos: 217.15, id_presupuesto: 4, id_trato: 9 }],
+      presupuestos: [{ id: 4, nro: "20913" }],
+    });
+    const req = data.tarjetas[0].osis[0].reqs[0];
+    assert.equal(req.cost_req, 102);
+    assert.equal(data.tarjetas[0].osis[0].costo, 102);
+    assert.equal(data.tarjetas[0].osis[0].nivel, 3);
+    assert.equal(carpetas_trazabilidad(data.tarjetas, "trato")[0].titulo, "Trato 9");
   });
 });
