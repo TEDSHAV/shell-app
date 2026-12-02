@@ -1,5 +1,6 @@
 import type { OsiTrazaVista } from "@/features/requisiciones/actions/req-trazabilidad";
 import type { EccTraza, NivelSalud, ReqTraza } from "@/features/requisiciones/lib/req-trazabilidad";
+import { margenes_como_la_osi, margenes_de_requisicion } from "@/features/requisiciones/lib/margenes-ecc";
 import { NIVEL_SALUD_LABEL } from "@/lib/osi-nivel-salud";
 
 import { tono_nivel, usd } from "./formato";
@@ -31,11 +32,10 @@ function Fila({
   );
 }
 
-function queda(tope: number | null, usado: number): string {
-  if (tope == null) return "Sin dato en la ECC";
-  const resto = Math.round((tope - usado) * 100) / 100;
-  if (resto >= 0) return `Quedan ${usd(resto)}`;
-  return `Se pasó ${usd(Math.abs(resto))}`;
+function positivo(value: number | null | undefined, respaldo: number | null | undefined): number {
+  const propio = Number(value ?? 0);
+  if (propio > 0) return propio;
+  return Number(respaldo ?? 0);
 }
 
 function suma(
@@ -77,16 +77,37 @@ export function ComparativaOsi({
   reqs,
 }: {
   osi: OsiTrazaVista;
-  ecc: Pick<EccTraza, "nivel" | "total" | "costos_directos" | "utilidad" | "gadmin">;
+  ecc: Pick<
+    EccTraza,
+    "nivel" | "total" | "costos_directos" | "utilidad" | "gadmin" | "impuestos" | "horas" | "dias" | "is_st"
+  >;
   reqs: ReqTraza[];
 }) {
   const pedido = suma(reqs, "cost_req");
   const de_utilidad = suma(reqs, "from_pool");
-  const de_gadmin = suma(reqs, "from_gadmin");
-  const de_ahorro = suma(reqs, "from_colchon");
-  const extra = suma(reqs, "extra");
-  const perdida = suma(reqs, "perdida");
   const nivel_final = peor(reqs);
+  const de_osi = margenes_como_la_osi({
+    is_st: osi.is_st || ecc.is_st,
+    horas_ecc: Number(ecc.horas ?? 0),
+    horas_osi: positivo(osi.horas, ecc.horas),
+    dias_ecc: Number(ecc.dias ?? 0),
+    dias_osi: positivo(osi.dias, ecc.dias),
+    directos_ecc: Number(ecc.costos_directos ?? 0),
+    directos_osi: osi.costo,
+    gadmin_ecc: Number(ecc.gadmin ?? 0),
+    utilidad_ecc: Number(ecc.utilidad ?? 0),
+    impuestos_ecc: Number(ecc.impuestos ?? 0),
+  });
+  const de_req = margenes_de_requisicion(de_osi, pedido, osi.costo);
+  const total_ecc =
+    ecc.total ??
+    Math.round(
+      (Number(ecc.costos_directos ?? 0) +
+        Number(ecc.impuestos ?? 0) +
+        Number(ecc.utilidad ?? 0) +
+        Number(ecc.gadmin ?? 0)) *
+        100,
+    ) / 100;
 
   return (
     <section className="rounded-xl border border-sky-200 bg-gradient-to-r from-sky-50/80 to-white p-3">
@@ -117,47 +138,51 @@ export function ComparativaOsi({
               : `La OSI se guardó en ${NIVEL_SALUD_LABEL[osi.nivel]}. El pedido quedó en ${NIVEL_SALUD_LABEL[nivel_final]}.`
           }
         />
-        <Fila nombre="Total" ecc={usd(ecc.total)} osi="—" req="—" lectura="Lo cotizado en la ECC" />
+        <Fila
+          nombre="Nivel"
+          ecc={NIVEL_SALUD_LABEL[ecc.nivel]}
+          osi={NIVEL_SALUD_LABEL[osi.nivel]}
+          req={niveles_req(reqs)}
+          lectura={
+            osi.nivel === nivel_final
+              ? lectura_final(nivel_final, de_utilidad)
+              : `La OSI se guardó en ${NIVEL_SALUD_LABEL[osi.nivel]}. El pedido quedó en ${NIVEL_SALUD_LABEL[nivel_final]}.`
+          }
+        />
         <Fila
           nombre="Costos directos"
           ecc={usd(ecc.costos_directos)}
-          osi={usd(osi.costo)}
-          req={usd(pedido)}
+          osi={usd(de_osi.directos)}
+          req={usd(de_req.directos)}
           lectura="Traslado, honorarios, impresión e informe"
+        />
+        <Fila
+          nombre="Impuestos"
+          ecc={usd(ecc.impuestos)}
+          osi={usd(de_osi.impuestos)}
+          req={usd(de_req.impuestos)}
+          lectura="La misma tasa de la ECC sobre directos, gasto admin y utilidad"
         />
         <Fila
           nombre="Utilidad"
           ecc={usd(ecc.utilidad)}
-          osi="—"
-          req={usd(de_utilidad)}
-          lectura={queda(ecc.utilidad, de_utilidad)}
+          osi={usd(de_osi.utilidad)}
+          req={usd(de_req.utilidad)}
+          lectura="La misma tasa de la ECC sobre los costos directos"
         />
         <Fila
           nombre="Gasto admin."
           ecc={usd(ecc.gadmin)}
-          osi="—"
-          req={usd(de_gadmin)}
-          lectura={queda(ecc.gadmin, de_gadmin)}
+          osi={usd(de_osi.gadmin)}
+          req={usd(de_req.gadmin)}
+          lectura="Sigue las horas, o los días si es servicio técnico. Si no cambian, queda igual"
         />
         <Fila
-          nombre="Ahorro ECC vs OSI"
-          ecc="—"
-          osi="—"
-          req={usd(de_ahorro)}
-          lectura="Lo que la requisición usó de ese ahorro"
-        />
-        <Fila
-          nombre="Extra pedido"
-          ecc="—"
-          osi="—"
-          req={usd(extra)}
-          lectura={
-            perdida > 0
-              ? `Pérdida ${usd(perdida)}`
-              : extra > 0
-                ? "Hay un extra sobre la OSI"
-                : "No hay extra: el pedido está dentro de la OSI"
-          }
+          nombre="Total"
+          ecc={usd(total_ecc)}
+          osi={usd(de_osi.total)}
+          req={usd(de_req.total)}
+          lectura="Directos + impuestos + utilidad + gasto admin. La requisición lleva su parte de la OSI"
         />
       </div>
       <p className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${tono_nivel(nivel_final)}`}>

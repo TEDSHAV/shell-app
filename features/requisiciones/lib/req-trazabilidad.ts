@@ -53,6 +53,9 @@ export type OsiTrazaInput = {
   costo?: number | null;
   /** Nivel de descuento guardado en la OSI, si existe. */
   nivel_guardado?: number | null;
+  horas?: number | null;
+  dias?: number | null;
+  is_st?: boolean | null;
 };
 
 export type EccTrazaInput = {
@@ -62,6 +65,10 @@ export type EccTrazaInput = {
   gadmin: number | null;
   total?: number | null;
   costos_directos?: number | null;
+  impuestos?: number | null;
+  horas?: number | null;
+  dias?: number | null;
+  is_st?: boolean | null;
   id_presupuesto: number | null;
   id_trato?: number | null;
 };
@@ -97,6 +104,9 @@ export type OsiTraza = {
   empresa: string;
   /** Lo que cuestan las líneas previstas en la OSI. */
   costo: number;
+  horas: number | null;
+  dias: number | null;
+  is_st: boolean;
   /** Nivel con el que quedó la OSI. */
   nivel: NivelSalud;
   /** Nivel que dejan las requisiciones vivas. Puede ser peor que el de la OSI. */
@@ -112,6 +122,10 @@ export type EccTraza = {
   gadmin: number | null;
   total: number | null;
   costos_directos: number | null;
+  impuestos: number | null;
+  horas: number | null;
+  dias: number | null;
+  is_st: boolean;
   id_presupuesto: number | null;
   nro_presupuesto: string | null;
   id_trato: number | null;
@@ -228,6 +242,9 @@ export function agrupar_trazabilidad(params: {
         servicio: meta?.servicio?.trim() || "",
         empresa: meta?.empresa?.trim() || "",
         costo: num(meta?.costo) || num(ordenadas.reduce((sum, req) => sum + req.cost_osi, 0)),
+        horas: meta?.horas ?? null,
+        dias: meta?.dias ?? null,
+        is_st: Boolean(meta?.is_st),
         nivel: nivel_guardado(meta?.nivel_guardado) ?? peor_nivel(ordenadas),
         nivel_requisiciones: peor_nivel(ordenadas),
         reqs: ordenadas,
@@ -256,6 +273,10 @@ export function agrupar_trazabilidad(params: {
       gadmin: ecc?.gadmin ?? null,
       total: ecc?.total ?? null,
       costos_directos: ecc?.costos_directos ?? null,
+      impuestos: ecc?.impuestos ?? null,
+      horas: ecc?.horas ?? null,
+      dias: ecc?.dias ?? null,
+      is_st: Boolean(ecc?.is_st),
       id_presupuesto,
       nro_presupuesto: ppto?.nro ?? (id_presupuesto != null ? String(id_presupuesto) : null),
       id_trato: ecc?.id_trato ?? null,

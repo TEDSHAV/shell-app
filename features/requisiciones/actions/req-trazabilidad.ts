@@ -112,7 +112,7 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
       const { data: vistas, error: vista_error } = await admin
         .from("v_osi_formato_completo")
         .select(
-          "id_osi,nro_osi,servicio,nombre_empresa,costo_honorarios_instructor,costo_impresion_material,costo_traslado,traslado_externo",
+          "id_osi,nro_osi,servicio,nombre_empresa,clase_ecc,tipo_servicio,horas_academicas_ejecucion,horas_academicas_solped,st_dias_campo,st_dias_informe,costo_honorarios_instructor,costo_impresion_material,costo_traslado,traslado_externo",
         )
         .in("id_osi", lote);
       if (vista_error) throw new Error(vista_error.message);
@@ -121,6 +121,11 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
       );
       return (filas || []).map((fila) => {
         const vista = vista_por_id.get(fila.id);
+        const horas_ejecucion = Number(vista?.horas_academicas_ejecucion ?? 0);
+        const horas_solped = Number(vista?.horas_academicas_solped ?? 0);
+        const dias = Number(vista?.st_dias_campo ?? 0) + Number(vista?.st_dias_informe ?? 0);
+        const tipo = String(vista?.tipo_servicio ?? "").toLowerCase();
+        const clase = String(vista?.clase_ecc ?? "").toLowerCase();
         return {
           id: fila.id,
           nro: vista?.nro_osi || fila.nro_osi_secuencial,
@@ -130,6 +135,9 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
           empresa: vista?.nombre_empresa ?? null,
           costo: sum_osi_req_slice(vista),
           nivel_guardado: nivel_por_id.get(fila.id) ?? null,
+          horas: horas_ejecucion > 0 ? horas_ejecucion : horas_solped > 0 ? horas_solped : null,
+          dias: dias > 0 ? dias : null,
+          is_st: clase === "consolidada" || tipo.includes("tecnic") || dias > 0,
         };
       });
     });
@@ -139,25 +147,38 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
       ? await por_lotes(ecc_ids, async (lote) => {
           const { data: filas, error: ecc_error } = await admin
             .from("ecc_encabezado")
-            .select("id,nro_ecc,id_presupuesto_aprobado,id_trato")
+            .select("id,nro_ecc,id_presupuesto_aprobado,id_trato,clase_ecc,horas_totales,cantidad_dias_campo,cantidad_dias_informe,cantidad_dias_total")
             .in("id", lote);
           if (ecc_error) throw new Error(ecc_error.message);
           const { data: totales, error: tot_error } = await admin
             .from("ecc_totales")
-            .select("id_ecc,monto_utilidad,monto_gastos_admin,total_general,subtotal_costos_directos")
+            .select("id_ecc,monto_utilidad,monto_gastos_admin,monto_impuestos,monto_iva,total_general,subtotal_costos_directos")
             .in("id_ecc", lote);
           if (tot_error) throw new Error(tot_error.message);
           const tot = new Map((totales || []).map((row) => [row.id_ecc, row]));
-          return (filas || []).map((fila) => ({
-            id: fila.id,
-            nro: fila.nro_ecc != null ? String(fila.nro_ecc) : null,
-            utilidad: tot.get(fila.id)?.monto_utilidad ?? null,
-            gadmin: tot.get(fila.id)?.monto_gastos_admin ?? null,
-            total: tot.get(fila.id)?.total_general ?? null,
-            costos_directos: tot.get(fila.id)?.subtotal_costos_directos ?? null,
-            id_presupuesto: fila.id_presupuesto_aprobado,
-            id_trato: fila.id_trato,
-          }));
+          return (filas || []).map((fila) => {
+            const totales_ecc = tot.get(fila.id);
+            const dias_campo = Number(fila.cantidad_dias_campo ?? 0);
+            const dias_informe = Number(fila.cantidad_dias_informe ?? 0);
+            const dias = dias_campo > 0 || dias_informe > 0
+              ? dias_campo + dias_informe
+              : Number(fila.cantidad_dias_total ?? 0);
+            const impuestos = totales_ecc?.monto_impuestos ?? totales_ecc?.monto_iva ?? null;
+            return {
+              id: fila.id,
+              nro: fila.nro_ecc != null ? String(fila.nro_ecc) : null,
+              utilidad: totales_ecc?.monto_utilidad ?? null,
+              gadmin: totales_ecc?.monto_gastos_admin ?? null,
+              total: totales_ecc?.total_general ?? null,
+              costos_directos: totales_ecc?.subtotal_costos_directos ?? null,
+              impuestos,
+              horas: fila.horas_totales,
+              dias: dias > 0 ? dias : null,
+              is_st: String(fila.clase_ecc ?? "").toLowerCase() === "consolidada" || dias > 0,
+              id_presupuesto: fila.id_presupuesto_aprobado,
+              id_trato: fila.id_trato,
+            };
+          });
         })
       : [];
 

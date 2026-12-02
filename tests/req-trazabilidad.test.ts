@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { agrupar_trazabilidad, carpetas_trazabilidad, texto_sesion } from "../features/requisiciones/lib/req-trazabilidad";
+import { margenes_como_la_osi, margenes_de_requisicion } from "../features/requisiciones/lib/margenes-ecc";
 
 describe("agrupar_trazabilidad", () => {
   it("agrupa ECC, presupuesto y OSI, y el cierre ignora la rechazada", () => {
@@ -127,5 +128,29 @@ describe("agrupar_trazabilidad", () => {
     assert.equal(osi.reqs.find((req) => req.id === 181)?.sesion, null);
     assert.equal(texto_sesion(null, null), null);
     assert.equal(carpetas_trazabilidad(data.tarjetas, "osi")[0].piezas[0].reqs.length, 2);
+  });
+
+  it("reparte utilidad, gasto admin e impuestos como la comparación de la OSI", () => {
+    const osi = margenes_como_la_osi({
+      is_st: false,
+      horas_ecc: 7,
+      horas_osi: 7,
+      dias_ecc: 0,
+      dias_osi: 0,
+      directos_ecc: 236.34,
+      directos_osi: 97,
+      gadmin_ecc: 300,
+      utilidad_ecc: 75.26,
+      impuestos_ecc: 73.4,
+    });
+    assert.equal(osi.gadmin, 300);
+    assert.equal(osi.utilidad, 30.89);
+    assert.equal(osi.impuestos, 51.35);
+    assert.equal(osi.total, 479.24);
+    const pedido = margenes_de_requisicion(osi, 97, 97);
+    assert.equal(pedido.total, osi.total);
+    const mitad = margenes_de_requisicion(osi, 48.5, 97);
+    assert.equal(mitad.directos, 48.5);
+    assert.ok(mitad.utilidad < osi.utilidad);
   });
 });
