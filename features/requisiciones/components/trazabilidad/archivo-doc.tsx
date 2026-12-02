@@ -1,12 +1,21 @@
 import type { ReactNode } from "react";
-import { Calculator, FileText, ReceiptText, Wrench } from "lucide-react";
+import { FileText, FolderKanban, Handshake, ReceiptText, Wrench } from "lucide-react";
 
 const ICONO = {
+  trato: Handshake,
   ppto: ReceiptText,
-  ecc: Calculator,
+  ecc: FolderKanban,
   osi: Wrench,
   req: FileText,
 } as const;
+
+function icono_de(tipo: string) {
+  if (tipo === "Trato") return ICONO.trato;
+  if (tipo === "Presupuesto") return ICONO.ppto;
+  if (tipo === "ECC") return ICONO.ecc;
+  if (tipo === "OSI") return ICONO.osi;
+  return ICONO.req;
+}
 
 /** Tarjeta de documento, del mismo tamaño que las de Archivos en Negocios. */
 export function ArchivoDoc({
@@ -24,7 +33,7 @@ export function ArchivoDoc({
   href: string | null;
   tono?: string;
 }) {
-  const Icon = ICONO[tipo === "Presupuesto" ? "ppto" : tipo === "ECC" ? "ecc" : tipo === "OSI" ? "osi" : "req"];
+  const Icon = icono_de(tipo);
   const cuerpo = (
     <>
       <div className="flex items-start justify-between">

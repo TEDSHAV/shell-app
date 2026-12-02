@@ -25,7 +25,22 @@ export type ReqTrazaInput = {
   analisis: AnalisisTraza | null;
   /** Suma de las líneas de la requisición. El análisis del extra puede ir en cero. */
   monto_pedido?: number | null;
+  nro_sesion?: number | null;
+  fecha_sesion?: string | null;
 };
+
+/** «Sesión 2 · 10/08/2026». La fecha llega como día de calendario, sin hora. */
+export function texto_sesion(
+  nro: number | null | undefined,
+  fecha: string | null | undefined,
+): string | null {
+  const numero = Math.floor(Number(nro));
+  if (!Number.isFinite(numero) || numero <= 0) return null;
+  const dia = (fecha ?? "").slice(0, 10);
+  const partes = /^(\d{4})-(\d{2})-(\d{2})$/.exec(dia);
+  if (!partes) return `Sesión ${numero}`;
+  return `Sesión ${numero} · ${partes[3]}/${partes[2]}/${partes[1]}`;
+}
 
 export type OsiTrazaInput = {
   id: number;
@@ -68,6 +83,9 @@ export type ReqTraza = {
   from_gadmin: number;
   perdida: number;
   nivel: NivelSalud;
+  /** Sesión de la OSI a la que pertenece el pedido, si está guardada. */
+  nro_sesion: number | null;
+  sesion: string | null;
   justificacion: string | null;
   cuenta_en_cierre: boolean;
 };
@@ -143,6 +161,8 @@ function suma_cierre(reqs: ReqTraza[]): CierreDinero {
 }
 
 function nivel_guardado(value: number | null | undefined): NivelSalud | null {
+  // null es «sin consumo del pote» (N3). Number(null) es 0 y no debe leerse como N0.
+  if (value == null) return null;
   const n = Math.floor(Number(value));
   if (n === 0 || n === 1 || n === 2 || n === 3) return n;
   return null;
@@ -165,6 +185,8 @@ function a_req(row: ReqTrazaInput): ReqTraza {
     from_gadmin: num(analisis?.from_gadmin),
     perdida: num(analisis?.perdida),
     nivel,
+    nro_sesion: row.nro_sesion != null && row.nro_sesion > 0 ? Math.floor(row.nro_sesion) : null,
+    sesion: texto_sesion(row.nro_sesion, row.fecha_sesion),
     justificacion: row.justificacion?.trim() || null,
     cuenta_en_cierre: estatus !== "rechazada",
   };

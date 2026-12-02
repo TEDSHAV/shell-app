@@ -1,10 +1,7 @@
-import Link from "next/link";
-
 import type { OsiTrazaVista } from "@/features/requisiciones/actions/req-trazabilidad";
 import type { EccTraza, NivelSalud, ReqTraza } from "@/features/requisiciones/lib/req-trazabilidad";
 import { NIVEL_SALUD_LABEL } from "@/lib/osi-nivel-salud";
 
-import { ArchivoDoc, Flecha, Marco } from "./archivo-doc";
 import { tono_nivel, usd } from "./formato";
 
 const COLUMNAS =
@@ -55,7 +52,9 @@ function niveles_req(reqs: ReqTraza[]): string {
   const vivos = reqs.filter((req) => req.cuenta_en_cierre);
   const lista = vivos.length > 0 ? vivos : reqs;
   if (lista.length === 1) return NIVEL_SALUD_LABEL[lista[0].nivel];
-  return lista.map((req) => `Req ${req.id} ${NIVEL_SALUD_LABEL[req.nivel]}`).join(" · ");
+  return lista
+    .map((req) => `Req ${req.id} ${req.sesion ?? "Sin sesión"} ${NIVEL_SALUD_LABEL[req.nivel]}`)
+    .join(" · ");
 }
 
 function peor(reqs: ReqTraza[]): NivelSalud {
@@ -112,7 +111,11 @@ export function ComparativaOsi({
           ecc={NIVEL_SALUD_LABEL[ecc.nivel]}
           osi={NIVEL_SALUD_LABEL[osi.nivel]}
           req={niveles_req(reqs)}
-          lectura={lectura_final(nivel_final, de_utilidad)}
+          lectura={
+            osi.nivel === nivel_final
+              ? lectura_final(nivel_final, de_utilidad)
+              : `La OSI se guardó en ${NIVEL_SALUD_LABEL[osi.nivel]}. El pedido quedó en ${NIVEL_SALUD_LABEL[nivel_final]}.`
+          }
         />
         <Fila nombre="Total" ecc={usd(ecc.total)} osi="—" req="—" lectura="Lo cotizado en la ECC" />
         <Fila
@@ -160,41 +163,6 @@ export function ComparativaOsi({
       <p className={`mt-2 inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${tono_nivel(nivel_final)}`}>
         Así quedó: {NIVEL_SALUD_LABEL[nivel_final]}
       </p>
-
-      <p className="mb-2 mt-3 text-[11px] font-semibold uppercase tracking-wide text-slate-500">Requisiciones</p>
-      <Marco>
-        {reqs.map((req, index) => (
-          <div key={req.id} className="flex items-center">
-            {index > 0 ? <Flecha /> : null}
-            <ArchivoDoc
-              tipo="Requisición"
-              codigo={`#${req.id}`}
-              monto={usd(req.cost_req)}
-              linea={`${req.solicitante} · ${NIVEL_SALUD_LABEL[req.nivel]}`}
-              href={`/requisiciones/view/${req.id}`}
-              tono={req.nivel === 0 ? "border-rose-200 bg-rose-50" : "border-slate-200 bg-white"}
-            />
-          </div>
-        ))}
-      </Marco>
-      <ul className="mt-2 space-y-1">
-        {reqs.map((req) => (
-          <li key={req.id} className="text-xs text-slate-600">
-            <Link href={`/requisiciones/view/${req.id}`} className="font-semibold text-sky-800 underline">
-              Req {req.id}
-            </Link>
-            {" · "}
-            {NIVEL_SALUD_LABEL[req.nivel]}
-            {req.cuenta_en_cierre ? "" : " · rechazada, no suma"}
-            {" · "}pedido {usd(req.cost_req)}
-            {" · "}de la utilidad {usd(req.from_pool)}
-            {" · "}del ahorro ECC vs OSI {usd(req.from_colchon)}
-            {" · "}del gasto admin. {usd(req.from_gadmin)}
-            {req.perdida > 0 ? ` · pérdida ${usd(req.perdida)}` : ""}
-            {req.justificacion ? ` · ${req.justificacion}` : ""}
-          </li>
-        ))}
-      </ul>
     </section>
   );
 }

@@ -7,6 +7,7 @@ import type { EccTrazaVista } from "@/features/requisiciones/actions/req-trazabi
 import type { CarpetaTrazabilidad } from "@/features/requisiciones/lib/req-trazabilidad";
 import { NIVEL_SALUD_LABEL } from "@/lib/osi-nivel-salud";
 
+import { CadenaTraza } from "./cadena-traza";
 import { ComparativaOsi } from "./comparativa-osi";
 import { tono_nivel, usd } from "./formato";
 
@@ -63,6 +64,7 @@ export function CarpetaTraza({
             reqs={pieza.reqs}
           />
         ))}
+        <CadenaTraza piezas={carpeta.piezas} />
       </div>
     </details>
   );

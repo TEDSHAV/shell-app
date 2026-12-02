@@ -52,6 +52,7 @@ type FilaReq = {
   aumento_costos_analisis: AnalisisTraza | null;
   osi_fixed_items: unknown;
   additional_items: unknown;
+  id_sesion: number | null;
 };
 
 /** Gerencia de TED y el operador admin TED. El resto de Administración no entra. */
@@ -75,7 +76,7 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
     const { data, error } = await admin
       .from("requisiciones")
       .select(
-        "id,solicitante,estatus_admin,clase_pedido,tipo_solicitud,id_osi,aumento_costos_justificacion,aumento_costos_analisis,osi_fixed_items,additional_items",
+        "id,solicitante,estatus_admin,clase_pedido,tipo_solicitud,id_osi,id_sesion,aumento_costos_justificacion,aumento_costos_analisis,osi_fixed_items,additional_items",
       )
       .is("deleted_at", null)
       .not("id_osi", "is", null)
@@ -182,19 +183,37 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
         })
       : [];
 
+    const sesion_ids = [...new Set(reqs.map((row) => row.id_sesion).filter((id): id is number => id != null && id > 0))];
+    const sesiones = sesion_ids.length
+      ? await por_lotes(sesion_ids, async (lote) => {
+          const { data: filas, error: sesion_error } = await admin
+            .from("osi_sesion")
+            .select("id,nro_sesion,fecha")
+            .in("id", lote);
+          if (sesion_error) throw new Error(sesion_error.message);
+          return filas || [];
+        })
+      : [];
+    const sesion_por_id = new Map(sesiones.map((fila) => [fila.id, fila]));
+
     const agrupado = agrupar_trazabilidad({
-      reqs: reqs.map((row) => ({
-        id: row.id,
-        solicitante: row.solicitante,
-        estatus_admin: row.estatus_admin,
-        id_osi: row.id_osi as number,
-        justificacion: row.aumento_costos_justificacion,
-        analisis: row.aumento_costos_analisis,
-        monto_pedido: sum_req_direct_cost({
-          osi_fixed_items: Array.isArray(row.osi_fixed_items) ? row.osi_fixed_items : [],
-          additional_items: Array.isArray(row.additional_items) ? row.additional_items : [],
-        }),
-      })),
+      reqs: reqs.map((row) => {
+        const sesion = row.id_sesion != null ? sesion_por_id.get(row.id_sesion) : undefined;
+        return {
+          id: row.id,
+          solicitante: row.solicitante,
+          estatus_admin: row.estatus_admin,
+          id_osi: row.id_osi as number,
+          justificacion: row.aumento_costos_justificacion,
+          analisis: row.aumento_costos_analisis,
+          nro_sesion: sesion?.nro_sesion ?? null,
+          fecha_sesion: sesion?.fecha ?? null,
+          monto_pedido: sum_req_direct_cost({
+            osi_fixed_items: Array.isArray(row.osi_fixed_items) ? row.osi_fixed_items : [],
+            additional_items: Array.isArray(row.additional_items) ? row.additional_items : [],
+          }),
+        };
+      }),
       osis,
       eccs: encabezados,
       presupuestos,
