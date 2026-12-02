@@ -1,7 +1,10 @@
 "use server";
 
+import { getUserPermissionsByApp } from "@/actions/apps";
 import { isPlanGerenciaUser, isTedMember } from "@/actions/ted";
 import { getAppById } from "@/config/apps";
+import { has_permission_slug } from "@/lib/ted-slugs";
+import { REQ_MONTOS_VER } from "@/lib/requisiciones-slugs";
 import { sum_osi_req_slice, sum_req_direct_cost } from "@/lib/osi-req-cost-gate";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
@@ -55,9 +58,18 @@ type FilaReq = {
   id_sesion: number | null;
 };
 
-/** Gerencia de TED y el operador admin TED. El resto de Administración no entra. */
+/**
+ * Quién ve montos de nivel y la trazabilidad.
+ * El permiso es `requisiciones:montos:ver`. Gerencia y admin TED lo tienen
+ * también por su rol, aunque el slug todavía no esté en su ficha.
+ */
 export async function puede_ver_trazabilidad(): Promise<boolean> {
-  const [gerencia, ted] = await Promise.all([isPlanGerenciaUser(), isTedMember()]);
+  const [gerencia, ted, perms] = await Promise.all([
+    isPlanGerenciaUser(),
+    isTedMember(),
+    getUserPermissionsByApp(),
+  ]);
+  if (has_permission_slug(perms, REQ_MONTOS_VER)) return true;
   return gerencia || ted;
 }
 

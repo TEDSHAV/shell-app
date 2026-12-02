@@ -85,6 +85,7 @@ export default function RequisicionForm({
   isLider = false,
   allowedDepts = [],
   lockDepartment = true,
+  verMontos = false,
 }: {
   osis?: OSIFullData[],
   facilitators?: any[],
@@ -99,6 +100,7 @@ export default function RequisicionForm({
   isLider?: boolean,
   allowedDepts?: { nombre: string; gerencia: string }[],
   lockDepartment?: boolean,
+  verMontos?: boolean,
 }) {
   return (
     <Suspense fallback={<div>Cargando formulario...</div>}>
@@ -116,6 +118,7 @@ export default function RequisicionForm({
         isLider={isLider}
         allowedDepts={allowedDepts}
         lockDepartment={lockDepartment}
+        verMontos={verMontos}
       />
     </Suspense>
   );
@@ -135,6 +138,7 @@ function RequisicionFormContent({
   isLider,
   allowedDepts = [],
   lockDepartment = true,
+  verMontos = false,
 }: {
   initialOsis: OSIFullData[],
   initialFacilitators: any[],
@@ -149,6 +153,7 @@ function RequisicionFormContent({
   isLider: boolean,
   allowedDepts?: { nombre: string; gerencia: string }[],
   lockDepartment?: boolean,
+  verMontos?: boolean,
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -1634,7 +1639,7 @@ function RequisicionFormContent({
               placeholder="Escriba aquí cualquier observación adicional..."
             />
           </div>
-          {!formData.is_general ? (
+          {!formData.is_general && verMontos ? (
             <RequisicionAumentoCostosPanel
               isInterna={formData.is_general}
               idOsi={formData.selectedOSIs[0]?.id_osi ?? null}

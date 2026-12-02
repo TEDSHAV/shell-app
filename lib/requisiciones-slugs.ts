@@ -9,6 +9,8 @@ export const REQ_GESTION_APPROVE_COORD = "requisiciones:gestion:approve-coordina
 export const REQ_GESTION_APPROVE_LIDER = "requisiciones:gestion:approve-lider";
 export const REQ_GESTION_APPROVE_AUMENTO =
   "requisiciones:gestion:approve-aumento-costos";
+/** Nivel, de dónde sale el extra y la trazabilidad del dinero. */
+export const REQ_MONTOS_VER = "requisiciones:montos:ver";
 export const REQ_CONFIG_MANAGE = "requisiciones:config:manage";
 export const REQ_INVENTARIO_ACCESS = "requisiciones:inventario:access";
 export const REQ_INVENTARIO_CONSUME = "requisiciones:inventario:consume";

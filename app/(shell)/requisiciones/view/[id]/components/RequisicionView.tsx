@@ -58,6 +58,7 @@ export default function RequisicionView({
   banks = [],
   canEditDepartamento = false,
   canEditTramite = false,
+  canVerMontos = false,
   deptCatalog = [],
 }: {
   record: any,
@@ -75,6 +76,8 @@ export default function RequisicionView({
   canEditDepartamento?: boolean,
   /** gestion:edit o process: agregar/editar ítems en trámite. */
   canEditTramite?: boolean,
+  /** Mismo permiso que la trazabilidad: nivel y de dónde sale el extra. */
+  canVerMontos?: boolean,
   deptCatalog?: { nombre: string; gerencia: string }[],
 }) {
   const router = useRouter();
@@ -921,7 +924,7 @@ export default function RequisicionView({
 
   return (
     <div className="max-w-5xl mx-auto pb-10">
-      {!isInterna ? (
+      {!isInterna && canVerMontos ? (
         <ReqNivelRegistrado
           analisis={aumentoAnalisis}
           justificacion={record.aumento_costos_justificacion}

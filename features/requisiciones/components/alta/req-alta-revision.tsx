@@ -109,6 +109,7 @@ export function ReqAltaEstatusFinal({
   on_hermana,
   ambito_hermana,
   on_justificacion,
+  ver_montos = false,
 }: {
   clase: ClasePedido;
   form: RequisicionFormData;
@@ -123,6 +124,7 @@ export function ReqAltaEstatusFinal({
   on_hermana: (next: ReqLineaDraft[]) => void;
   ambito_hermana: CatalogAmbitoPedido;
   on_justificacion: (value: string) => void;
+  ver_montos?: boolean;
 }) {
   const ventana =
     clase === "departamento" && req_interna_fuera_ventana(form.fecha_solicitud);
@@ -175,7 +177,7 @@ export function ReqAltaEstatusFinal({
             bancos={[]}
           />
         ) : null}
-        {es_clase_con_osi(clase) ? (
+        {es_clase_con_osi(clase) && ver_montos ? (
           <RequisicionAumentoCostosPanel
             clasePedido={clase}
             isInterna={false}

@@ -11,6 +11,7 @@ import {
   dept_key_for_app,
   dept_matches_key,
 } from "@/lib/requisiciones-dept-context";
+import { puede_ver_trazabilidad } from "@/features/requisiciones/actions/req-trazabilidad";
 import { ReqAltaAsistente } from "@/features/requisiciones/components/alta/req-alta-asistente";
 import type { ReqDeposito } from "@/features/requisiciones/lib/req-stock-types";
 
@@ -36,7 +37,7 @@ export default async function CreateRequisicionPage({
     deposito === "tecnico"
       ? deposito
       : null;
-  const [osis, userData, osiSessions, allowedDepts, catalog_item, facilitators, banks] = await Promise.all([
+  const [osis, userData, osiSessions, allowedDepts, catalog_item, facilitators, banks, verMontos] = await Promise.all([
     getAllOSIsForRequisiciones(),
     getCurrentUser(),
     getAllOsiSessions(),
@@ -44,6 +45,7 @@ export default async function CreateRequisicionPage({
     item_id > 0 ? get_catalogo_pedido_item_action(item_id) : Promise.resolve(null),
     getFacilitatorsForDropdown(),
     getBanksForDropdown(),
+    puede_ver_trazabilidad(),
   ]);
 
   const fromKey = dept_key_for_app(from || "");
@@ -77,6 +79,7 @@ export default async function CreateRequisicionPage({
             : null
         }
         abastecer={abastecer === "1" || abastecer === "true"}
+        verMontos={verMontos}
       />
     </div>
   );

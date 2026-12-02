@@ -72,6 +72,8 @@ type ReqAltaAsistenteProps = {
   restock?: ReqAltaRestock | null;
   /** Deep-link desde inventario: abrir análisis de stock. */
   abastecer?: boolean;
+  /** Nivel y montos: mismo permiso que la trazabilidad. */
+  verMontos?: boolean;
 };
 
 export function ReqAltaAsistente({
@@ -84,6 +86,7 @@ export function ReqAltaAsistente({
   banks = [],
   restock = null,
   abastecer = false,
+  verMontos = false,
 }: ReqAltaAsistenteProps) {
   const seed = restock
     ? seed_alta_restock({
@@ -418,6 +421,7 @@ export function ReqAltaAsistente({
                   "capacitacion"
                 : ambito
             }
+            ver_montos={verMontos}
             on_justificacion={(value) =>
               setForm((prev) => ({
                 ...prev,

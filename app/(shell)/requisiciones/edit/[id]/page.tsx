@@ -8,6 +8,7 @@ import {
   getAllOsiSessions,
   isRequisicionesLider,
 } from "@/actions/requisiciones";
+import { puede_ver_trazabilidad } from "@/features/requisiciones/actions/req-trazabilidad";
 import RequisicionForm from "../../components/RequisicionForm";
 import { notFound, redirect } from "next/navigation";
 import { hasApproverMaterialDiff } from "@/lib/requisiciones-approver-diff";
@@ -73,7 +74,10 @@ export default async function EditRequisicionPage({
       : "Aprobada por el Coordinador (pendiente por Administración)";
   }
 
-  const isLiderFlag = await isRequisicionesLider();
+  const [isLiderFlag, verMontos] = await Promise.all([
+    isRequisicionesLider(),
+    puede_ver_trazabilidad(),
+  ]);
 
   return (
     <div className="p-4 sm:p-8">
@@ -102,6 +106,7 @@ export default async function EditRequisicionPage({
         banks={banks}
         osiSessions={osiSessions}
         isLider={isLiderFlag}
+        verMontos={verMontos}
       />
     </div>
   );
