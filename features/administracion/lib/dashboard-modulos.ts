@@ -127,19 +127,6 @@ export function modulo_requisiciones(
       fija: access.can_process,
     }),
     ...bandeja({
-      id: "req-aumento",
-      tipo: "accion",
-      frase: { uno: "aumento de costos espera tu aprobación", otros: "aumentos de costos esperan tu aprobación" },
-      hacer: "Aprobar o rechazar",
-      titulo: "Aumentos de costos por aprobar",
-      ayuda: "Piden más de lo que la OSI deja de margen: hay que aprobar o rechazar.",
-      contenido: datos.aumento_por_aprobar,
-      href_todos: access.can_process ? "/requisiciones/gestion" : "/requisiciones",
-      cta_todos: "Revisar",
-      al_dia: "No hay aumentos pendientes.",
-      fija: access.can_approve_aumento,
-    }),
-    ...bandeja({
       id: "req-lider",
       tipo: "accion",
       frase: { uno: "requisición espera tu sello como líder", otros: "requisiciones esperan tu sello como líder" },
@@ -203,6 +190,12 @@ export function modulo_requisiciones(
       descripcion: "Bandeja de Administración: tramitar y dar seguimiento.",
       href: "/requisiciones/gestion",
       icon: ClipboardList,
+    });
+    accesos.push({
+      label: "Trazabilidad del dinero",
+      descripcion: "Cómo cierra la ECC, el presupuesto, la OSI y cada requisición.",
+      href: "/requisiciones/trazabilidad",
+      icon: Landmark,
     });
   }
   if (access.can_view_inventario) {

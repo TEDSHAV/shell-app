@@ -190,8 +190,9 @@ export function RequisicionesManual({
               </ul>
               <p>
                 Al elegir el servicio y la sesión (si vas por OSI), el sistema
-                trae lo previsto. Si agregás de más, Estado del costo indica si
-                hay que explicar o pedir sello.
+                trae lo previsto. Si agregás de más, Estado del costo registra
+                el nivel (N3 a N0) y el pedido sigue a Administración. No hay
+                sello de aumento de costos.
               </p>
               <ManualFigure
                 title="Análisis de stock junto al pedido"
@@ -245,8 +246,8 @@ export function RequisicionesManual({
             <p>
               En pedidos de curso/servicio, el sistema compara lo que pedís
               con lo previsto en la jornada de la OSI. Abrí cada tema para ver
-              el recuadro, los cuatro estados y cuándo hay que justificar o
-              pedir aprobación.
+              el recuadro, los cuatro estados y dónde se cuenta el último
+              nivel.
             </p>
           ),
           subsections: analisis_subsections,

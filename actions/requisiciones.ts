@@ -1227,23 +1227,6 @@ async function fetchRequisicionesList(scope: "own" | "gestion" | "inbox") {
         addPending(pendingAll);
       }
     }
-    if (isLider || isCoord) {
-      const { data: pendingAumento, error: aumentoErr } = await supabase
-        .from("requisiciones")
-        .select(SELECT_RELATIONS)
-        .eq("aumento_costos_estatus", "pendiente")
-        .neq("created_by", userId)
-        .is("deleted_at", null)
-        .order("id", { ascending: false });
-      if (aumentoErr) {
-        console.error(
-          "[getAllRequisiciones] Error fetching pending aumento for approver:",
-          aumentoErr,
-        );
-      } else {
-        addPending(pendingAumento);
-      }
-    }
     if (isCoord && coordDepts.length > 0) {
       const { data: pendingCoord, error: pendingErr } = await supabase
         .from("requisiciones")

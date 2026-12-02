@@ -56,7 +56,10 @@ export default async function GestionRequisicionesPage() {
           Gestión de Requisiciones
         </h1>
         <p className="mt-1 text-sm text-gray-600">
-          Listado de todas las requisiciones recibidas por Administración.
+          Listado de todas las requisiciones recibidas por Administración.{" "}
+          <Link href="/requisiciones/trazabilidad" className="font-medium text-blue-700 underline">
+            Ver trazabilidad del dinero
+          </Link>
         </p>
       </div>
 
@@ -80,7 +83,6 @@ export default async function GestionRequisicionesPage() {
         isAdminView
         listMode="gestion"
         osiLookup={osiLookup}
-        canApproveAumento={access.can_approve_aumento}
         enSellos={
           is_requisicion_manual_tester(access.roles_by_app) ? 0 : enSellos
         }

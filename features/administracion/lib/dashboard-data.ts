@@ -114,13 +114,7 @@ export async function cargar_requisiciones(
       .order("created_at", { ascending: false })
       .limit(LIMITE);
 
-  const depts_aprobador = [
-    ...new Set([...access.coord_depts, ...access.lider_depts]),
-  ];
-  const ve_aumento =
-    access.can_approve_aumento || access.can_approve_coord || access.can_approve_lider;
-
-  const [procesar, lider, coord, aumento, mias] = await Promise.all([
+  const [procesar, lider, coord, mias] = await Promise.all([
     access.can_process
       ? seguro(() =>
           leer(
@@ -128,7 +122,6 @@ export async function cargar_requisiciones(
               base(admin)
                 .or("estatus_admin.is.null,estatus_admin.eq.pendiente")
                 .is("suspendida_at", null)
-                .or("aumento_costos_estatus.is.null,aumento_costos_estatus.not.in.(pendiente,rechazada)")
                 .or("lider_estatus.is.null,lider_estatus.eq.aprobada")
                 .or("coordinador_estatus.is.null,coordinador_estatus.eq.aprobada"),
             item_requisicion,
@@ -159,19 +152,6 @@ export async function cargar_requisiciones(
           ),
         )
       : null,
-    ve_aumento && (access.can_approve_aumento || depts_aprobador.length > 0)
-      ? seguro(() =>
-          leer((admin) => {
-            let query = base(admin)
-              .eq("aumento_costos_estatus", "pendiente")
-              .neq("created_by", auth_user_id);
-            if (!access.can_approve_aumento) {
-              query = query.in("departamento", depts_aprobador);
-            }
-            return query;
-          }, item_requisicion),
-        )
-      : null,
     access.can_access_own || access.can_create
       ? seguro(() =>
           leer(
@@ -189,7 +169,7 @@ export async function cargar_requisiciones(
     por_procesar: procesar,
     por_sellar_lider: lider,
     por_sellar_coordinador: coord,
-    aumento_por_aprobar: aumento,
+    aumento_por_aprobar: null,
     mias_en_tramite: mias,
   };
 }

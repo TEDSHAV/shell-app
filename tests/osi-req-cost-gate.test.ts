@@ -65,7 +65,7 @@ describe("analyze_req_osi_cost_gate", () => {
     assert.equal(r.estatus, "justifica");
   });
 
-  it("si supera pote + colchón, requiere aprobación", () => {
+  it("si supera pote y diferencial, registra el último nivel sin frenar el trámite", () => {
     const r = analyze_req_osi_cost_gate({
       ...base,
       cost_osi: 100,
@@ -79,7 +79,7 @@ describe("analyze_req_osi_cost_gate", () => {
     assert.equal(r.needs_approval, true);
     assert.equal(r.needs_justification, false);
     assert.equal(r.level, 0);
-    assert.equal(r.estatus, "pendiente");
+    assert.equal(r.estatus, "no_aplica");
   });
 
   it("los niveles bajan por proporción de n1/n2 sobre n3 del pote restante", () => {
@@ -159,7 +159,7 @@ describe("etiquetas del estado del costo", () => {
     assert.equal(nivel_salud_de_analisis({ extra: 0, level: 3 }), 3);
     // Análisis muy viejo: level 0 con aprobación pendiente → N0.
     assert.equal(nivel_salud_de_analisis({ extra: 290, level: 0, needs_approval: true }), 0);
-    assert.equal(etiqueta_estado_costo({ extra: 50, level: 0, escala: "salud", needs_approval: true }), "N0 · Sin utilidad · sujeta a aprobación");
+    assert.equal(etiqueta_estado_costo({ extra: 50, level: 0, escala: "salud", needs_approval: true }), "N0 · Sin utilidad · último nivel registrado");
     assert.equal(etiqueta_estado_costo({ extra: 0 }), "N3 · Utilidad sana");
   });
 });

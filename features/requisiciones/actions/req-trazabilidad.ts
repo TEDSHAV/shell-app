@@ -1,0 +1,187 @@
+"use server";
+
+import { getAppById } from "@/config/apps";
+import { createAdminClient } from "@/lib/supabase/server";
+import {
+  agrupar_trazabilidad,
+  type AnalisisTraza,
+  type EccTraza,
+  type OsiTraza,
+  type Trazabilidad,
+} from "@/features/requisiciones/lib/req-trazabilidad";
+
+export type OsiTrazaVista = OsiTraza & { href_osi: string };
+
+export type EccTrazaVista = Omit<EccTraza, "osis"> & {
+  href_ecc: string | null;
+  href_presupuesto: string | null;
+  osis: OsiTrazaVista[];
+};
+
+export type TrazabilidadVista = {
+  conteo: Trazabilidad["conteo"];
+  tarjetas: EccTrazaVista[];
+  error: string | null;
+};
+
+function url_negocios(path: string): string {
+  return `${getAppById("negocios")?.upstreamUrl ?? ""}${path}`;
+}
+
+async function por_lotes<T>(
+  ids: number[],
+  leer: (lote: number[]) => Promise<T[]>,
+): Promise<T[]> {
+  const out: T[] = [];
+  for (let i = 0; i < ids.length; i += 200) {
+    out.push(...(await leer(ids.slice(i, i + 200))));
+  }
+  return out;
+}
+
+type FilaReq = {
+  id: number;
+  solicitante: string | null;
+  estatus_admin: string | null;
+  clase_pedido: string | null;
+  tipo_solicitud: string | null;
+  id_osi: number | null;
+  aumento_costos_justificacion: string | null;
+  aumento_costos_analisis: AnalisisTraza | null;
+};
+
+/** Externas con OSI: cadena ECC, presupuesto, OSI y requisición, con el nivel guardado. */
+export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadVista> {
+  const vacio: TrazabilidadVista = {
+    conteo: { 0: 0, 1: 0, 2: 0, 3: 0 },
+    tarjetas: [],
+    error: null,
+  };
+  try {
+    const admin = await createAdminClient();
+    const { data, error } = await admin
+      .from("requisiciones")
+      .select(
+        "id,solicitante,estatus_admin,clase_pedido,tipo_solicitud,id_osi,aumento_costos_justificacion,aumento_costos_analisis",
+      )
+      .is("deleted_at", null)
+      .not("id_osi", "is", null)
+      .order("id", { ascending: false });
+    if (error) return { ...vacio, error: error.message };
+
+    const reqs = ((data || []) as FilaReq[]).filter((row) => {
+      if (!row.id_osi) return false;
+      if (row.clase_pedido === "servicio_inventario") return false;
+      if (row.clase_pedido === "departamento") return false;
+      if (row.tipo_solicitud === "Interno") return false;
+      return true;
+    });
+    const osi_ids = [...new Set(reqs.map((row) => row.id_osi as number))];
+    if (osi_ids.length === 0) return vacio;
+
+    const osis = await por_lotes(osi_ids, async (lote) => {
+      const { data: filas, error: osi_error } = await admin
+        .from("ejecucion_osi")
+        .select("id,nro_osi_secuencial,id_ecc,id_presupuesto")
+        .in("id", lote);
+      if (osi_error) throw new Error(osi_error.message);
+      const { data: vistas, error: vista_error } = await admin
+        .from("v_osi_lista")
+        .select("id_osi,nro_osi")
+        .in("id_osi", lote);
+      if (vista_error) throw new Error(vista_error.message);
+      const nro = new Map(
+        (vistas || []).map((vista) => [Number(vista.id_osi), vista.nro_osi]),
+      );
+      return (filas || []).map((fila) => ({
+        id: fila.id,
+        nro: nro.get(fila.id) || fila.nro_osi_secuencial,
+        id_ecc: fila.id_ecc,
+        id_presupuesto: fila.id_presupuesto,
+      }));
+    });
+
+    const ecc_ids = [...new Set(osis.map((osi) => osi.id_ecc).filter((id) => id > 0))];
+    const encabezados = ecc_ids.length
+      ? await por_lotes(ecc_ids, async (lote) => {
+          const { data: filas, error: ecc_error } = await admin
+            .from("ecc_encabezado")
+            .select("id,nro_ecc,id_presupuesto_aprobado")
+            .in("id", lote);
+          if (ecc_error) throw new Error(ecc_error.message);
+          const { data: totales, error: tot_error } = await admin
+            .from("ecc_totales")
+            .select("id_ecc,monto_utilidad,monto_gastos_admin")
+            .in("id_ecc", lote);
+          if (tot_error) throw new Error(tot_error.message);
+          const tot = new Map((totales || []).map((row) => [row.id_ecc, row]));
+          return (filas || []).map((fila) => ({
+            id: fila.id,
+            nro: fila.nro_ecc != null ? String(fila.nro_ecc) : null,
+            utilidad: tot.get(fila.id)?.monto_utilidad ?? null,
+            gadmin: tot.get(fila.id)?.monto_gastos_admin ?? null,
+            id_presupuesto: fila.id_presupuesto_aprobado,
+          }));
+        })
+      : [];
+
+    const ppto_ids = [
+      ...new Set(
+        [
+          ...osis.map((osi) => osi.id_presupuesto),
+          ...encabezados.map((ecc) => ecc.id_presupuesto),
+        ].filter((id): id is number => id != null && id > 0),
+      ),
+    ];
+    const presupuestos = ppto_ids.length
+      ? await por_lotes(ppto_ids, async (lote) => {
+          const { data: filas, error: ppto_error } = await admin
+            .from("presupuestos")
+            .select("id,nro_presupuesto")
+            .in("id", lote);
+          if (ppto_error) throw new Error(ppto_error.message);
+          return (filas || []).map((fila) => ({
+            id: fila.id,
+            nro: fila.nro_presupuesto != null ? String(fila.nro_presupuesto) : null,
+          }));
+        })
+      : [];
+
+    const agrupado = agrupar_trazabilidad({
+      reqs: reqs.map((row) => ({
+        id: row.id,
+        solicitante: row.solicitante,
+        estatus_admin: row.estatus_admin,
+        id_osi: row.id_osi as number,
+        justificacion: row.aumento_costos_justificacion,
+        analisis: row.aumento_costos_analisis,
+      })),
+      osis,
+      eccs: encabezados,
+      presupuestos,
+    });
+
+    return {
+      conteo: agrupado.conteo,
+      error: null,
+      tarjetas: agrupado.tarjetas.map((tarjeta) => ({
+        ...tarjeta,
+        href_ecc: tarjeta.id_ecc
+          ? url_negocios(`/ingenieria/ecc/preview/${tarjeta.id_ecc}`)
+          : null,
+        href_presupuesto: tarjeta.id_presupuesto
+          ? url_negocios(`/ingenieria/presupuestos/preview/${tarjeta.id_presupuesto}`)
+          : null,
+        osis: tarjeta.osis.map((osi) => ({
+          ...osi,
+          href_osi: url_negocios(`/ingenieria/osi/preview/${osi.id_osi}`),
+        })),
+      })),
+    };
+  } catch (error) {
+    return {
+      ...vacio,
+      error: error instanceof Error ? error.message : "No se pudo armar la trazabilidad.",
+    };
+  }
+}

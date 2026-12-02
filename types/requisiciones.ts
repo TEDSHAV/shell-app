@@ -43,7 +43,7 @@ export interface RequisicionItem {
 }
 
 export interface RequisicionFilters {
-  tab: "todas" | "por_aprobar" | "por_aprobar_aumento" | "internas" | "externas" | "historial";
+  tab: "todas" | "por_aprobar" | "internas" | "externas" | "historial";
   gerencia: string;
   estatus: "" | EstatusAdmin;
   fechaDesde: string;

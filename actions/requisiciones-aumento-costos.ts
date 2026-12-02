@@ -1,11 +1,6 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
-
-import { createAdminClient, createClient } from "@/lib/supabase/server";
-import { getCurrentUserUsuarioId, getRequisicionAccess } from "@/actions/requisiciones-access-context";
-import { notifyAdminsOfNewRequisicion } from "@/actions/requisicion-notifications";
-import { deptNameInList } from "@/lib/requisiciones-gerencia";
+import { createAdminClient } from "@/lib/supabase/server";
 import {
   analyze_req_osi_cost_gate,
   consume_shared_air,
@@ -63,7 +58,6 @@ function is_live_externa(row: SiblingReqRow): boolean {
   if (rejected.has(String(row.estatus_admin ?? ""))) return false;
   if (rejected.has(String(row.coordinador_estatus ?? ""))) return false;
   if (rejected.has(String(row.lider_estatus ?? ""))) return false;
-  if (rejected.has(String(row.aumento_costos_estatus ?? ""))) return false;
   return true;
 }
 
@@ -290,7 +284,7 @@ async function compute_aumento_costos_analisis(params: {
     gadmin_ecc: gadmin_live,
   });
   return {
-    aumento_costos_estatus: gate.needs_approval ? "pendiente" : "no_aplica",
+    aumento_costos_estatus: "no_aplica",
     aumento_costos_justificacion: String(params.justificacion ?? "").trim() || null,
     aumento_costos_analisis: {
       ...gate,
@@ -333,97 +327,5 @@ export async function build_aumento_costos_patch(params: {
   exclude_req_id?: number | null;
   clase_pedido?: string | null;
 }): Promise<AumentoCostosPatch> {
-  const patch = await compute_aumento_costos_analisis(params);
-  const gate = patch.aumento_costos_analisis;
-  const requires_text = gate.needs_justification || gate.needs_approval;
-  if (requires_text && !String(params.justificacion ?? "").trim()) {
-    throw new Error(
-      gate.needs_approval
-        ? "El ajuste es riesgoso y queda sujeto a aprobación: escribe la justificación."
-        : "El ajuste es riesgoso: escribe la justificación.",
-    );
-  }
-  return patch;
-}
-
-async function loadAumentoPendingRow(id: number) {
-  const admin = await createAdminClient();
-  const { data: existing, error: fetchError } = await admin
-    .from("requisiciones")
-    .select(
-      "tipo_solicitud, aumento_costos_estatus, departamento, created_by, solicitante",
-    )
-    .eq("id", id)
-    .single();
-  if (fetchError || !existing) throw new Error("Requisición no encontrada.");
-  if (existing.tipo_solicitud === "Interno") {
-    throw new Error("El sello de aumento aplica a requisiciones externas.");
-  }
-  if (existing.aumento_costos_estatus !== "pendiente") {
-    throw new Error("Esta requisición no está pendiente de aumento de costos.");
-  }
-  return { admin, existing };
-}
-
-async function assertCanStampAumentoCostos(row: {
-  created_by?: string | null;
-  departamento?: string | null;
-}) {
-  const access = await getRequisicionAccess();
-  const supabase = await createClient();
-  const userId = (await supabase.auth.getUser()).data.user?.id;
-  if (row.created_by && userId && row.created_by === userId) {
-    throw new Error("No puede sellar el aumento de su propia requisición.");
-  }
-  const coversDept =
-    (access.can_approve_lider &&
-      deptNameInList(row.departamento, access.lider_depts)) ||
-    (access.can_approve_coord &&
-      deptNameInList(row.departamento, access.coord_depts));
-  if (!access.can_approve_aumento && !coversDept) {
-    throw new Error("No tiene permiso para sellar el aumento de costos.");
-  }
-}
-
-export async function approveRequisicionAumentoCostos(id: number) {
-  const { admin, existing } = await loadAumentoPendingRow(id);
-  await assertCanStampAumentoCostos(existing);
-  const usuarioId = await getCurrentUserUsuarioId();
-  const { error } = await admin
-    .from("requisiciones")
-    .update({
-      aumento_costos_estatus: "aprobada",
-      aumento_costos_por: usuarioId,
-      aumento_costos_en: new Date().toISOString(),
-    })
-    .eq("id", id);
-  if (error) throw error;
-  await notifyAdminsOfNewRequisicion(
-    id,
-    existing.solicitante || "",
-    "externa (aumento de costos aprobado)",
-  );
-  revalidatePath("/requisiciones");
-  revalidatePath("/requisiciones/gestion");
-  revalidatePath(`/requisiciones/view/${id}`);
-}
-
-export async function rejectRequisicionAumentoCostos(id: number, motivo: string) {
-  if (!motivo?.trim()) throw new Error("Debe indicar el motivo del rechazo.");
-  const { admin, existing } = await loadAumentoPendingRow(id);
-  await assertCanStampAumentoCostos(existing);
-  const usuarioId = await getCurrentUserUsuarioId();
-  const { error } = await admin
-    .from("requisiciones")
-    .update({
-      aumento_costos_estatus: "rechazada",
-      aumento_costos_por: usuarioId,
-      aumento_costos_en: new Date().toISOString(),
-      aumento_costos_motivo_rechazo: motivo.trim(),
-    })
-    .eq("id", id);
-  if (error) throw error;
-  revalidatePath("/requisiciones");
-  revalidatePath("/requisiciones/gestion");
-  revalidatePath(`/requisiciones/view/${id}`);
+  return compute_aumento_costos_analisis(params);
 }

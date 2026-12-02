@@ -224,9 +224,9 @@ export function analyze_req_osi_cost_gate(params: {
   const bajo_de_nivel = level < osi_level;
   const needs_justification =
     extra > 0 && !needs_approval && bajo_de_nivel && level <= just_n;
+  // El último nivel se registra (needs_approval) y el pedido sigue. No hay sello.
   let estatus: ReqOsiCostGateResult["estatus"] = "no_aplica";
-  if (needs_approval) estatus = "pendiente";
-  else if (needs_justification) estatus = "justifica";
+  if (needs_justification) estatus = "justifica";
   return {
     extra,
     pote,

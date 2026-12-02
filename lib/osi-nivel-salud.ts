@@ -30,10 +30,10 @@ export function nivel_salud_de_analisis(a: AnalisisGuardado | null | undefined):
   return (raw === 0 ? 3 : 4 - raw) as 0 | 1 | 2 | 3;
 }
 
-/** Etiqueta del «Estado del costo» de una requisición. */
+/** Etiqueta del «Estado del costo» de una requisición. El nivel queda registrado; no pide sello. */
 export function etiqueta_estado_costo(a: AnalisisGuardado | null | undefined): string {
   const base = NIVEL_SALUD_LABEL[nivel_salud_de_analisis(a)];
-  if (a?.needs_approval) return `${base} · sujeta a aprobación`;
+  if (a?.needs_approval) return `${base} · último nivel registrado`;
   if (a?.needs_justification) return `${base} · con justificación`;
   return base;
 }

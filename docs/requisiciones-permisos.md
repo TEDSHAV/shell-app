@@ -113,11 +113,11 @@ El depto que cubre un coordinador/líder **no** va en el slug: sale del **organi
 |------|--------|
 | `requisiciones:gestion:approve-coordinador` | 1.er sello (internas). |
 | `requisiciones:gestion:approve-lider` | 2.º sello **y** el 1.º (herencia). Si el creador es ese líder, se salta coordinación igual que hoy. |
-| `requisiciones:gestion:approve-aumento-costos` | Sello **global** de aumento de costos (tab Por aprobar aumento). El líder/coordinador del departamento de la externa también sella desde **Por aprobar**, sin este slug. TED lo crea; este doc no inserta el slug. |
+| `requisiciones:gestion:approve-aumento-costos` | Ya no abre una cola. El nivel de la externa se registra y se cuenta en Trazabilidad del dinero. El slug sigue en TED; este doc no lo borra ni lo inserta. |
 | `requisiciones:gestion:process` | Verificar ítems, procesar, rechazar en Admin, tasa, OSI, banco del facilitador. |
 | `requisiciones:gestion:edit` | Editar como tramitador (req ajena), con diff al creador. También permite a **Administración operativa** corregir el **departamento** de una requisición ya emitida (detalle). |
 
-Nadie aprueba la suya. Externas no usan sellos de líder/coordinador de internas; si el extra de costos queda `aumento_costos_estatus=pendiente`, el líder (o coordinador) del departamento sella ese aumento. Administración tramita después con `process`.
+Nadie aprueba la suya. Externas no usan sellos de líder/coordinador. El extra de costos guarda el nivel (N3 a N0) y la externa entra de inmediato al trámite de Administración (`process`). El conteo del último nivel está en `/requisiciones/trazabilidad`.
 
 ---
 

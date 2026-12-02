@@ -1,0 +1,203 @@
+import { nivel_salud_de_analisis } from "@/lib/osi-nivel-salud";
+
+export type NivelSalud = 0 | 1 | 2 | 3;
+
+export type AnalisisTraza = {
+  extra?: number | null;
+  cost_req?: number | null;
+  cost_osi?: number | null;
+  from_pool?: number | null;
+  from_colchon?: number | null;
+  from_gadmin?: number | null;
+  perdida?: number | null;
+  level?: number | null;
+  escala?: string | null;
+  needs_approval?: boolean | null;
+  needs_justification?: boolean | null;
+};
+
+export type ReqTrazaInput = {
+  id: number;
+  solicitante: string | null;
+  estatus_admin: string | null;
+  id_osi: number;
+  justificacion: string | null;
+  analisis: AnalisisTraza | null;
+};
+
+export type OsiTrazaInput = {
+  id: number;
+  nro: string;
+  id_ecc: number | null;
+  id_presupuesto: number | null;
+};
+
+export type EccTrazaInput = {
+  id: number;
+  nro: string | null;
+  utilidad: number | null;
+  gadmin: number | null;
+  id_presupuesto: number | null;
+};
+
+export type PptoTrazaInput = {
+  id: number;
+  nro: string | null;
+};
+
+export type ReqTraza = {
+  id: number;
+  solicitante: string;
+  estatus_admin: string;
+  cost_req: number;
+  cost_osi: number;
+  extra: number;
+  from_pool: number;
+  from_colchon: number;
+  from_gadmin: number;
+  perdida: number;
+  nivel: NivelSalud;
+  justificacion: string | null;
+  cuenta_en_cierre: boolean;
+};
+
+export type OsiTraza = {
+  id_osi: number;
+  nro_osi: string;
+  reqs: ReqTraza[];
+  cierre: CierreDinero;
+};
+
+export type EccTraza = {
+  id_ecc: number | null;
+  nro_ecc: string;
+  utilidad: number | null;
+  gadmin: number | null;
+  id_presupuesto: number | null;
+  nro_presupuesto: string | null;
+  osis: OsiTraza[];
+  cierre: CierreDinero;
+  tiene_ultimo_nivel: boolean;
+};
+
+export type CierreDinero = {
+  extra: number;
+  desde_utilidad: number;
+  desde_diferencial: number;
+  desde_gadmin: number;
+  perdida: number;
+};
+
+export type Trazabilidad = {
+  conteo: Record<NivelSalud, number>;
+  tarjetas: EccTraza[];
+};
+
+function num(value: number | null | undefined): number {
+  const n = Number(value ?? 0);
+  return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+function suma_cierre(reqs: ReqTraza[]): CierreDinero {
+  const vivos = reqs.filter((req) => req.cuenta_en_cierre);
+  return vivos.reduce(
+    (acc, req) => ({
+      extra: num(acc.extra + req.extra),
+      desde_utilidad: num(acc.desde_utilidad + req.from_pool),
+      desde_diferencial: num(acc.desde_diferencial + req.from_colchon),
+      desde_gadmin: num(acc.desde_gadmin + req.from_gadmin),
+      perdida: num(acc.perdida + req.perdida),
+    }),
+    { extra: 0, desde_utilidad: 0, desde_diferencial: 0, desde_gadmin: 0, perdida: 0 },
+  );
+}
+
+function a_req(row: ReqTrazaInput): ReqTraza {
+  const analisis = row.analisis;
+  const nivel = nivel_salud_de_analisis(analisis);
+  const estatus = row.estatus_admin || "pendiente";
+  return {
+    id: row.id,
+    solicitante: row.solicitante?.trim() || "Sin solicitante",
+    estatus_admin: estatus,
+    cost_req: num(analisis?.cost_req),
+    cost_osi: num(analisis?.cost_osi),
+    extra: num(analisis?.extra),
+    from_pool: num(analisis?.from_pool),
+    from_colchon: num(analisis?.from_colchon),
+    from_gadmin: num(analisis?.from_gadmin),
+    perdida: num(analisis?.perdida),
+    nivel,
+    justificacion: row.justificacion?.trim() || null,
+    cuenta_en_cierre: estatus !== "rechazada",
+  };
+}
+
+/** Agrupa externas por ECC y OSI. El conteo incluye todas; el cierre, solo las que no están rechazadas. */
+export function agrupar_trazabilidad(params: {
+  reqs: ReqTrazaInput[];
+  osis: OsiTrazaInput[];
+  eccs: EccTrazaInput[];
+  presupuestos: PptoTrazaInput[];
+}): Trazabilidad {
+  const conteo: Record<NivelSalud, number> = { 0: 0, 1: 0, 2: 0, 3: 0 };
+  const osi_por_id = new Map(params.osis.map((osi) => [osi.id, osi]));
+  const ecc_por_id = new Map(params.eccs.map((ecc) => [ecc.id, ecc]));
+  const ppto_por_id = new Map(params.presupuestos.map((ppto) => [ppto.id, ppto]));
+  const por_ecc = new Map<number | null, Map<number, ReqTraza[]>>();
+
+  for (const row of params.reqs) {
+    const req = a_req(row);
+    conteo[req.nivel] += 1;
+    const osi = osi_por_id.get(row.id_osi);
+    const id_ecc = osi?.id_ecc ?? null;
+    const osis = por_ecc.get(id_ecc) ?? new Map<number, ReqTraza[]>();
+    const lista = osis.get(row.id_osi) ?? [];
+    lista.push(req);
+    osis.set(row.id_osi, lista);
+    por_ecc.set(id_ecc, osis);
+  }
+
+  const tarjetas: EccTraza[] = [...por_ecc.entries()].map(([id_ecc, osis]) => {
+    const ecc = id_ecc != null ? ecc_por_id.get(id_ecc) : undefined;
+    const osi_cards: OsiTraza[] = [...osis.entries()].map(([id_osi, reqs]) => {
+      const meta = osi_por_id.get(id_osi);
+      const ordenadas = [...reqs].sort((a, b) => b.id - a.id);
+      return {
+        id_osi,
+        nro_osi: meta?.nro || String(id_osi),
+        reqs: ordenadas,
+        cierre: suma_cierre(ordenadas),
+      };
+    });
+    osi_cards.sort((a, b) => b.nro_osi.localeCompare(a.nro_osi, "es", { numeric: true }));
+    const id_presupuesto = ecc?.id_presupuesto ?? osi_cards
+      .map((osi) => osi_por_id.get(osi.id_osi)?.id_presupuesto ?? null)
+      .find((id) => id != null && id > 0) ?? null;
+    const ppto = id_presupuesto != null ? ppto_por_id.get(id_presupuesto) : undefined;
+    const cierre = osi_cards.reduce(
+      (acc, osi) => ({
+        extra: num(acc.extra + osi.cierre.extra),
+        desde_utilidad: num(acc.desde_utilidad + osi.cierre.desde_utilidad),
+        desde_diferencial: num(acc.desde_diferencial + osi.cierre.desde_diferencial),
+        desde_gadmin: num(acc.desde_gadmin + osi.cierre.desde_gadmin),
+        perdida: num(acc.perdida + osi.cierre.perdida),
+      }),
+      { extra: 0, desde_utilidad: 0, desde_diferencial: 0, desde_gadmin: 0, perdida: 0 },
+    );
+    return {
+      id_ecc,
+      nro_ecc: ecc?.nro || (id_ecc != null ? String(id_ecc) : "Sin ECC"),
+      utilidad: ecc?.utilidad ?? null,
+      gadmin: ecc?.gadmin ?? null,
+      id_presupuesto,
+      nro_presupuesto: ppto?.nro ?? (id_presupuesto != null ? String(id_presupuesto) : null),
+      osis: osi_cards,
+      cierre,
+      tiene_ultimo_nivel: osi_cards.some((osi) => osi.reqs.some((req) => req.nivel === 0)),
+    };
+  });
+
+  tarjetas.sort((a, b) => b.nro_ecc.localeCompare(a.nro_ecc, "es", { numeric: true }));
+  return { conteo, tarjetas };
+}

@@ -83,8 +83,8 @@ export function operator_analisis_costos_subsections(): CostManualSubsection[] {
             Ejemplo: el traslado de ese día estaba en {usd(20)} y lo subís a{" "}
             {usd(60)}. El recuadro marca un extra de {usd(40)} de esa jornada.
             Según cuán grande sea ese extra, el nivel de la utilidad baja de
-            N3 · Utilidad sana hacia N0 · Sin utilidad, y puede pedir
-            justificación o aprobación.
+            N3 · Utilidad sana hacia N0 · Sin utilidad. Ese nivel queda
+            registrado y el pedido sigue; nadie tiene que sellarlo.
           </p>
           <Figure
             title="Así se ve al armar el pedido"
@@ -94,7 +94,7 @@ export function operator_analisis_costos_subsections(): CostManualSubsection[] {
               estado="base"
               tone="border-emerald-200 bg-emerald-50 text-emerald-950"
               headline="Base"
-              detail="Sin extra respecto a la jornada de la OSI. Podés emitir sin explicar ni pedir sello."
+              detail="Sin extra respecto a la jornada de la OSI. Podés emitir."
             />
           </Figure>
           <p>
@@ -111,9 +111,8 @@ export function operator_analisis_costos_subsections(): CostManualSubsection[] {
       body: (
         <>
           <p>
-            Son las mismas gradas del pool de la OSI, con nombres más cortos
-            porque al pedir importa si hay que explicar o si alguien debe
-            sellar.
+            Son las mismas gradas del pool de la OSI. Al pedir, el recuadro
+            dice en qué nivel queda la utilidad. El pedido no se detiene.
           </p>
           <div className="grid gap-3 sm:grid-cols-2">
             <EstadoDemo
@@ -126,19 +125,19 @@ export function operator_analisis_costos_subsections(): CostManualSubsection[] {
               estado="moderado"
               tone="border-sky-200 bg-sky-50 text-sky-950"
               headline="Con extra · sin bajar de nivel"
-              detail="Hay un ajuste chico; la utilidad no baja de nivel, sin justificación ni sello."
+              detail="Hay un ajuste chico; la utilidad no baja de nivel."
             />
             <EstadoDemo
               estado="riesgoso"
               tone="border-amber-200 bg-amber-50 text-amber-950"
-              headline="N2 · En alerta · con justificación"
-              detail="El extra baja el nivel de la utilidad: hay que explicar el ajuste para poder emitir."
+              headline="N2 · En alerta"
+              detail="El extra baja el nivel de la utilidad. Queda registrado y podés emitir. La nota es opcional."
             />
             <EstadoDemo
               estado="aprobacion"
               tone="border-rose-200 bg-rose-50 text-rose-950"
-              headline="N0 · Sin utilidad · sujeta a aprobación"
-              detail="Se pasó del pote que queda: además de explicar, un aprobador debe sellar el extra."
+              headline="N0 · Sin utilidad · último nivel"
+              detail="Se pasó del pote que queda. El nivel queda registrado y el pedido sigue a Administración, sin sello."
             />
           </div>
         </>
@@ -146,21 +145,23 @@ export function operator_analisis_costos_subsections(): CostManualSubsection[] {
     },
     {
       id: "manual-costo-cuando",
-      title: "Cuándo justificar y cuándo se espera aprobación",
+      title: "Qué se registra y dónde se cuenta",
       body: (
         <>
           <p>
             Si el extra deja la utilidad en el <strong>mismo nivel</strong> que
-            ya tenía la OSI, no se vuelve a pedir la misma explicación.
+            ya tenía la OSI, el recuadro lo dice y el pedido sigue.
           </p>
           <p>
-            Hay que escribir la justificación cuando el extra{" "}
-            <strong>baja el nivel</strong> de la utilidad hasta el umbral del
-            catálogo, o cuando queda <strong>sujeta a aprobación</strong>.
+            Si el extra <strong>baja el nivel</strong>, o llega a{" "}
+            <strong>N0 · Sin utilidad</strong>, el nivel queda guardado en la
+            requisición. Podés dejar una nota. No hace falta que un líder ni
+            Administración sellen ese extra: la externa entra a trámite.
           </p>
           <p>
-            En el segundo caso, además de explicar, la solicitud queda
-            pendiente de un aprobador antes de seguir el trámite.
+            En Gestión, <strong>Trazabilidad del dinero</strong> arma la cadena
+            ECC → presupuesto → OSI → requisición, con el monto de cada tramo
+            y un conteo de las que llegaron al último nivel.
           </p>
         </>
       ),
@@ -187,8 +188,8 @@ export function sensitive_analisis_costos_subsection(
         <p>
           OSI y requisición comparten el mismo pool y los mismos niveles: N3 ·
           Utilidad sana, N2 · En alerta, N1 · En riesgo y N0 · Sin utilidad.
-          En la requisición, N0 queda sujeta a aprobación cuando el extra se
-          pasa del pote que queda.
+          En la requisición, N0 queda registrado cuando el extra se pasa del
+          pote que queda. El pedido no espera aprobación.
         </p>
         <Figure
           title="Mismas gradas, con los techos vigentes"
@@ -234,10 +235,9 @@ export function sensitive_analisis_costos_subsection(
         <p>
           Hoy N3 llega al {model.n1}% ({usd(model.cap_n1)}), N2 al{" "}
           {model.n2}% ({usd(model.cap_n2)}) y N1 al {model.n3}% (
-          {usd(model.cap_n3)}); más allá es N0. La justificación de
-          requisición se pide al bajar de nivel, desde <strong>{just}</strong>
-          hacia abajo. Si el extra se
-          pasa de lo que queda del tope, queda sujeta a aprobación.
+          {usd(model.cap_n3)}); más allá es N0. El nivel se registra al bajar,
+          desde <strong>{just}</strong> hacia abajo. Si el extra se pasa de lo
+          que queda del tope, queda como último nivel en la trazabilidad.
         </p>
       </>
     ),

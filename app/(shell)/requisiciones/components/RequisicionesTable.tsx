@@ -50,7 +50,6 @@ export default function RequisicionesTable({
   coordinadorDepts = [],
   isLider = false,
   liderDepts = [],
-  canApproveAumento = false,
   enSellos = 0,
   canSaltarCoordinador = false,
 }: {
@@ -62,7 +61,6 @@ export default function RequisicionesTable({
   coordinadorDepts?: string[];
   isLider?: boolean;
   liderDepts?: string[];
-  canApproveAumento?: boolean;
   /** Gestión: cuántas esperan aún el sello de líder o coordinador y por eso todavía no llegan aquí. */
   enSellos?: number;
   canSaltarCoordinador?: boolean;
@@ -82,12 +80,6 @@ export default function RequisicionesTable({
     if (showApproverTabs) {
       base.push({ key: "por_aprobar", label: "Por aprobar" });
     }
-    if (canApproveAumento) {
-      base.push({
-        key: "por_aprobar_aumento",
-        label: "Por aprobar aumento",
-      });
-    }
     base.push(
       { key: "internas", label: "Internas" },
       { key: "externas", label: "Externas" },
@@ -96,7 +88,7 @@ export default function RequisicionesTable({
       base.push({ key: "historial", label: "Historial" });
     }
     return base;
-  }, [showApproverTabs, canApproveAumento]);
+  }, [showApproverTabs]);
 
   // Normalize a department name: trim, replace underscores/hyphens with spaces,
   // collapse whitespace, and title-case. This deduplicates variants like
@@ -154,13 +146,6 @@ export default function RequisicionesTable({
       ) {
         return false;
       }
-      if (
-        filters.tab === "por_aprobar_aumento" &&
-        (isInterna(r) || r.aumento_costos_estatus !== "pendiente")
-      ) {
-        return false;
-      }
-
       if (
         filters.gerencia &&
         normalizeDept(r.departamento?.trim() || mapGerenciaSolicitante(r.gerencia_solicitante).trim() || "") !== filters.gerencia
@@ -250,9 +235,6 @@ export default function RequisicionesTable({
       todas: records.length,
       por_aprobar: records.filter((r) =>
         isPendingForCurrentApprover(r, liderDepts, coordinadorDepts),
-      ).length,
-      por_aprobar_aumento: records.filter(
-        (r) => !isInterna(r) && r.aumento_costos_estatus === "pendiente",
       ).length,
       internas: records.filter(isInterna).length,
       externas: records.filter((r) => !isInterna(r)).length,

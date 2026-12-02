@@ -104,8 +104,8 @@ export function RequisicionAumentoCostosPanel({
       <div className="border-b border-gray-300 bg-slate-50 p-3">
         <p className="text-sm font-semibold text-slate-800">Estado del costo</p>
         <p className="mt-1 text-sm text-slate-600">
-          Elige una OSI para ver en qué nivel deja la utilidad (N3 sana … N0 sin
-          utilidad) y si pide justificación o aprobación.
+          Elige una OSI para ver en qué nivel queda la utilidad (N3 sana … N0 sin
+          utilidad). El nivel se registra y el pedido sigue.
         </p>
       </div>
     );
@@ -134,12 +134,12 @@ export function RequisicionAumentoCostosPanel({
     !analysis
       ? "Al cambiar ítems se actualiza solo."
       : estado === "aprobacion"
-        ? `La requisición (${usd(analysis.cost_req)}) supera a la OSI (${usd(analysis.cost_osi)}) en ${usd(analysis.extra)}. Completa la justificación: esta solicitud queda sujeta a aprobación.`
+        ? `La requisición (${usd(analysis.cost_req)}) supera a la OSI (${usd(analysis.cost_osi)}) en ${usd(analysis.extra)}. Queda en el último nivel y el pedido sigue a Administración. Si quieres, deja una nota.`
         : estado === "riesgoso"
-          ? `El ajuste baja el nivel de la utilidad. Completa la justificación para poder emitir.`
+          ? "El ajuste baja el nivel de la utilidad. Queda registrado. Si quieres, explica el ajuste."
           : estado === "moderado"
-            ? "Hay extra, pero la utilidad no baja de nivel. No hace falta justificación ni aprobación."
-            : "Sin extra respecto a la OSI. No hace falta justificación ni aprobación.";
+            ? "Hay extra, pero la utilidad no baja de nivel."
+            : "Sin extra respecto a la OSI.";
 
   return (
     <div className="border-b border-gray-300 p-3 space-y-3">
@@ -220,17 +220,13 @@ export function RequisicionAumentoCostosPanel({
       {show_justificacion ? (
         <div>
           <label className="mb-1 block text-sm font-semibold text-slate-800">
-            Justificación (obligatoria)
+            Nota (opcional)
           </label>
           <Textarea
             value={justification}
             onChange={(event) => onJustificationChange(event.target.value)}
             className="min-h-[72px] text-sm border-gray-300"
-            placeholder={
-              estado === "aprobacion"
-                ? "Explica el extra. Esta requisición quedará sujeta a aprobación."
-                : "Explica por qué este ajuste riesgoso es necesario."
-            }
+            placeholder="Si quieres, explica el extra. No detiene el trámite."
           />
         </div>
       ) : null}

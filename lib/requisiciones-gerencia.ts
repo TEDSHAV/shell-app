@@ -178,12 +178,6 @@ export function admin_tramite_blocked_reason(
   if (record.suspendida_at) {
     return "Suspendida: su OSI está suspendida. Se reactiva reactivando la OSI.";
   }
-  if (record.aumento_costos_estatus === "pendiente") {
-    return "Espere el sello de aumento de costos.";
-  }
-  if (record.aumento_costos_estatus === "rechazada") {
-    return "El aumento de costos fue rechazado.";
-  }
   if (!isInternaRecord(record)) return null;
   if (record.coordinador_estatus === "pendiente") {
     return "Espere el sello del coordinador.";
@@ -231,13 +225,6 @@ export function isPendingForCurrentApprover(
   coordinadorDepts: string[],
 ): boolean {
   if (record._isApprovalHistory) return false;
-  if (isAumentoGatePending(record)) {
-    if (record._isOwn) return false;
-    return (
-      deptNameInList(record.departamento, liderDepts) ||
-      deptNameInList(record.departamento, coordinadorDepts)
-    );
-  }
   if (!isInternaRecord(record)) return false;
   if (
     isLiderGatePending(record) &&

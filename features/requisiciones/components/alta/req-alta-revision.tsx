@@ -76,9 +76,9 @@ export function ReqAltaRevision({
           ) : null}
           <p className="font-medium">
             {gate.needs_approval
-              ? "El extra supera el pote: al tramitar pedirán justificación."
+              ? "El extra llega al último nivel. Queda registrado y el pedido sigue a Administración."
               : gate.estatus === "justifica"
-                ? "Hay extra, pero cabe en el pote de la OSI."
+                ? "Hay extra y el nivel queda registrado. El pedido sigue."
                 : "Sin extra sobre lo previsto en la OSI."}
           </p>
         </div>

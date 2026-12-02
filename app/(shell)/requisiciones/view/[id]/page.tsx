@@ -19,7 +19,6 @@ import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { ArrowLeft, Edit, Lock } from "lucide-react";
 import { hasApproverMaterialDiff } from "@/lib/requisiciones-approver-diff";
-import { canStampAumentoCostos } from "@/lib/requisiciones-gerencia";
 import { es_req_interna } from "@/features/requisiciones/lib/req-destino";
 
 export const metadata = {
@@ -160,12 +159,6 @@ export default async function ViewRequisicionPage({
         canEditDepartamento={canEditDepartamento}
         canEditTramite={canEditTramite}
         deptCatalog={deptCatalog}
-        canApproveAumento={canStampAumentoCostos({
-          record,
-          can_approve_aumento: access.can_approve_aumento,
-          liderDepts,
-          coordinadorDepts,
-        })}
       />
     </div>
   );
