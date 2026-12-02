@@ -1,6 +1,7 @@
 "use server";
 
 import { isPlanGerenciaUser, isTedMember } from "@/actions/ted";
+import { getAppById } from "@/config/apps";
 import { sum_osi_req_slice, sum_req_direct_cost } from "@/lib/osi-req-cost-gate";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
