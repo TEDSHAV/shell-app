@@ -410,6 +410,12 @@ export const apps: AppConfig[] = [
             icon: KeyRound,
             requiredPermissions: ["clientes:cuentas:manage"],
           },
+          {
+            label: "Historial de Asignación de Facilitadores",
+            path: "/registro-correos",
+            href: "/capacitacion/dashboard/capacitacion/registro-correos",
+            icon: Mail,
+          },
         ],
       },
       {
