@@ -45,7 +45,7 @@ export interface RequisicionItem {
 export interface RequisicionFilters {
   tab: "todas" | "por_aprobar" | "internas" | "externas" | "historial";
   gerencia: string;
-  estatus: "" | EstatusAdmin;
+  estatus: "" | EstatusAdmin | "suspendida";
   fechaDesde: string;
   fechaHasta: string;
   search: string;

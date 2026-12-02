@@ -316,7 +316,7 @@ export default function CalendarioServicios({ data, mostrarTipo }: { data: Calen
         <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <h3 className="text-base font-semibold text-slate-900">Reagendadas sin fecha</h3>
           <p className="mb-3 text-xs text-slate-500">
-            No se dieron y todavía no tienen fecha nueva, por eso no aparecen en el calendario.
+            No se dieron y todavía no tienen fecha, por eso no aparecen en el calendario. Su requisición queda suspendida y se reactiva sola al ponerle una fecha.
             {data.permisos.reagendar ? <span className="hidden md:inline"> Arrastra una al calendario para darle fecha.</span> : null}
           </p>
           <div className="grid gap-2 lg:grid-cols-2">

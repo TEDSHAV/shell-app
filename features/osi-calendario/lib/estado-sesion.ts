@@ -79,7 +79,7 @@ export const ESTADO_UI: Record<EstadoSesion, EstadoUi> = {
   },
   sin_fecha: {
     etiqueta: "Reagendada · sin fecha",
-    descripcion: "No se dio y todavía no tiene fecha nueva.",
+    descripcion: "No se dio y todavía no tiene fecha. Su requisición queda suspendida y se reactiva sola al ponerle una.",
     suave: "bg-violet-50 hover:bg-violet-100/70",
     barra: "border-violet-300 border-dashed",
     punto: "bg-violet-300",

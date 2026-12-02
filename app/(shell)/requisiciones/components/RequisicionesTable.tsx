@@ -11,7 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { RequisicionFilters, EstatusAdmin } from "@/types/requisiciones";
+import { RequisicionFilters } from "@/types/requisiciones";
 import RequisicionRow from "./RequisicionRow";
 import {
   mapGerenciaSolicitante,
@@ -153,7 +153,10 @@ export default function RequisicionesTable({
         return false;
       }
 
-      if (filters.estatus) {
+      if (filters.estatus === "suspendida") {
+        if (!r.suspendida_at) return false;
+      } else if (filters.estatus) {
+        if (r.suspendida_at && filters.estatus === "pendiente") return false;
         const estatus = r.estatus_admin || "pendiente";
         if (estatus !== filters.estatus) return false;
       }
@@ -365,7 +368,7 @@ export default function RequisicionesTable({
             onValueChange={(v: string) =>
               setFilters((f) => ({
                 ...f,
-                estatus: v === "todos" ? "" : (v as EstatusAdmin),
+                estatus: v === "todos" ? "" : (v as RequisicionFilters["estatus"]),
               }))
             }
           >
@@ -377,6 +380,7 @@ export default function RequisicionesTable({
               <SelectItem value="pendiente">Pendiente</SelectItem>
               <SelectItem value="procesada">Procesada</SelectItem>
               <SelectItem value="rechazada">Rechazada</SelectItem>
+              <SelectItem value="suspendida">Suspendida</SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -420,8 +424,10 @@ export default function RequisicionesTable({
         const tabLabel = tabs.find((t) => t.key === filters.tab)?.label ?? "Todas";
         const enPestana = counts[filters.tab as keyof typeof counts] ?? records.length;
         const plural = (n: number, uno: string, otros: string) => `${n} ${n === 1 ? uno : otros}`;
-        const estatusDe = (r: { estatus_admin?: string | null }) => r.estatus_admin || "pendiente";
+        const estatusDe = (r: { estatus_admin?: string | null; suspendida_at?: string | null }) =>
+          r.suspendida_at ? "suspendida" : r.estatus_admin || "pendiente";
         const pendientes = filtered.filter((r) => estatusDe(r) === "pendiente").length;
+        const suspendidas = filtered.filter((r) => estatusDe(r) === "suspendida").length;
         const procesadas = filtered.filter((r) => estatusDe(r) === "procesada").length;
         const rechazadas = filtered.filter((r) => estatusDe(r) === "rechazada").length;
         const nota =
@@ -454,6 +460,9 @@ export default function RequisicionesTable({
               </span>
               <span className="px-2 py-1 rounded-full bg-red-50 text-red-700 border border-red-200 font-medium">
                 Rechazadas: {rechazadas}
+              </span>
+              <span className="px-2 py-1 rounded-full bg-rose-50 text-rose-800 border border-rose-200 font-medium">
+                Suspendidas: {suspendidas}
               </span>
             </div>
             {nota ? <p className="m-0 text-xs text-gray-500">{nota}</p> : null}

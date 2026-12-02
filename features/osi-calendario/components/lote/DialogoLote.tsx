@@ -117,7 +117,13 @@ export default function DialogoLote({ accion, objetivo, hoy, onClose, onDone }: 
         set_resultado(res.data);
         return;
       }
-      onDone(`${res.data.hechas} ${res.data.hechas === 1 ? "sesión" : "sesiones"}: ${info.titulo.toLowerCase()}`);
+      const aviso_req =
+        accion === "reagendar"
+          ? fecha
+            ? " La requisición de cada sesión se reactiva."
+            : " Sin fecha, la requisición de cada sesión queda suspendida. Se reactiva sola al ponerle fecha."
+          : "";
+      onDone(`${res.data.hechas} ${res.data.hechas === 1 ? "sesión" : "sesiones"}: ${info.titulo.toLowerCase()}.${aviso_req}`);
     });
   };
 
@@ -205,7 +211,12 @@ export default function DialogoLote({ accion, objetivo, hoy, onClose, onDone }: 
                       Nueva fecha para todas <span className="font-normal text-slate-500">(opcional)</span>
                     </span>
                     <input type="date" value={fecha} onChange={(e) => set_fecha(e.target.value)} aria-label="Nueva fecha" className={CAMPO} />
-                    <p className="text-xs text-slate-500">Sin fecha, quedan en «Reagendadas sin fecha». La fecha planificada de cada OSI no cambia.</p>
+                    <p className="text-xs text-slate-500">
+                      {fecha
+                        ? "Con esta fecha, la requisición de cada sesión se reactiva."
+                        : "Sin fecha, quedan en «Reagendadas sin fecha» y su requisición queda suspendida. Se reactiva sola al ponerle fecha."}{" "}
+                      La fecha planificada de cada OSI no cambia.
+                    </p>
                   </>
                 ) : null}
               </>

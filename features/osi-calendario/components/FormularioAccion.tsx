@@ -4,7 +4,7 @@ import { useEffect, useState, useTransition } from "react";
 import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { registrarAccionSesion } from "../actions/sesion-accion-actions";
-import { ACCION_BOTON_PRIMARIO, ACCION_UI, acciones_disponibles, titulo_accion } from "../lib/acciones";
+import { ACCION_BOTON_PRIMARIO, ACCION_UI, TEXTO_REACTIVAR_SESION, acciones_disponibles, titulo_accion } from "../lib/acciones";
 import { fecha_larga, hora_corta, sumar_dias } from "../lib/mes-grid";
 import type { AccionSesion, EventoCalendario, PermisosSesion } from "../lib/types";
 import { MOTIVOS_CANCELACION, MOTIVOS_REAGENDA } from "../schemas";
@@ -112,14 +112,20 @@ export default function FormularioAccion({ evento, accionInicial, fechaInicial =
       const cambio_osi = estatus_osi !== evento.id_estatus_osi
         ? estatus_osi === 12 ? " · La OSI pasó a Ejecutada" : estatus_osi === 39 ? " · La OSI quedó suspendida (y sus requisiciones abiertas)" : estatus_osi === 11 && (evento.id_estatus_osi === 12 || evento.id_estatus_osi === 39) ? " · La OSI se reactivó" : ""
         : "";
+      const aviso_req =
+        accion === "reagendar"
+          ? fecha
+            ? " La requisición de esta sesión se reactiva."
+            : " Sin fecha, la requisición de esta sesión queda suspendida. Se reactiva sola al ponerle fecha."
+          : "";
       onDone(
         (accion === "ejecutar"
           ? `${quien}: ejecutada`
           : accion === "no_se_dio"
             ? `${quien}: no ejecutada`
             : accion === "reagendar"
-              ? `${quien}: reagendada ${fecha ? `para el ${fecha_larga(fecha)}` : "sin fecha todavía"}`
-              : `${quien}: suspendida`) + cambio_osi,
+              ? `${quien}: reagendada ${fecha ? `para el ${fecha_larga(fecha)}` : "sin fecha"}`
+              : `${quien}: suspendida`) + cambio_osi + aviso_req,
       );
     });
   };
@@ -162,7 +168,7 @@ export default function FormularioAccion({ evento, accionInicial, fechaInicial =
         </div>
       ) : null}
 
-      <p className="text-xs leading-snug text-slate-500">{reactiva ? "Vuelve a la agenda con fecha nueva (o sin fecha). La OSI se reactiva y, con ella, sus requisiciones." : info.descripcion}</p>
+      <p className="text-xs leading-snug text-slate-500">{reactiva ? TEXTO_REACTIVAR_SESION : info.descripcion}</p>
 
       {fechaInicial && accion === "reagendar" && fecha === fechaInicial ? (
         <p className="rounded-lg bg-violet-50 px-3 py-2 text-sm text-violet-900">
@@ -223,7 +229,10 @@ export default function FormularioAccion({ evento, accionInicial, fechaInicial =
                   <input type="time" value={hora} disabled={!fecha} onChange={(e) => set_hora(e.target.value)} aria-label="Nueva hora" className={`${CAMPO} disabled:opacity-50`} />
                 </div>
                 <p className="text-xs text-slate-500">
-                  {fecha ? "La sesión se moverá a esa fecha en el calendario." : "Sin fecha, queda en «Reagendadas sin fecha» hasta que se la asignes."} La fecha planificada de la OSI no cambia.
+                  {fecha
+                    ? "La sesión se mueve a esa fecha y su requisición se reactiva."
+                    : "Sin fecha, queda en «Reagendadas sin fecha» y su requisición queda suspendida. Se reactiva sola al ponerle fecha."}{" "}
+                  La fecha planificada de la OSI no cambia.
                 </p>
               </>
             ) : null}

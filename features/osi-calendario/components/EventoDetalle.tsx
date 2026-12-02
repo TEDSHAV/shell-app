@@ -5,7 +5,7 @@ import { ChevronDown, Clock, FileText, MapPin, MessageSquare, User } from "lucid
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { getAuditoriaSesion, getReagendasSesion, type CambioEjecucion } from "../actions/calendario-actions";
-import { ACCION_UI, acciones_disponibles, HOJA_MOVIL, titulo_accion } from "../lib/acciones";
+import { ACCION_UI, acciones_disponibles, HOJA_MOVIL, TEXTO_REACTIVAR_SESION, titulo_accion } from "../lib/acciones";
 import { empresa_y_sede, ESTADO_UI, hora_efectiva } from "../lib/estado-sesion";
 import { fecha_larga, hora_corta } from "../lib/mes-grid";
 import type { AccionSesion, EventoCalendario, PermisosSesion, ReagendaHistorial } from "../lib/types";
@@ -262,7 +262,7 @@ export default function EventoDetalle({ evento, mes, hoy, permisos, pasoInicial 
                       <span className="min-w-0">
                         <span className="block text-sm font-semibold">{a === "ejecutar" && evento.estado === "ejecutada" ? "Corregir fecha de ejecución" : titulo_accion(a, evento.estado)}</span>
                         <span className="block text-xs text-slate-500">
-                          {a === "reagendar" && evento.estado === "cancelada" ? "Vuelve a la agenda con fecha nueva (o sin fecha). La OSI se reactiva y, con ella, sus requisiciones." : info.descripcion}
+                          {a === "reagendar" && evento.estado === "cancelada" ? TEXTO_REACTIVAR_SESION : info.descripcion}
                         </span>
                       </span>
                     </button>

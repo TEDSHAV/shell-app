@@ -19,11 +19,15 @@ export function SuspendidaBanner({ id, info }: { id: number; info: SuspensionReq
         <div>
           <p className="font-semibold">Requisición suspendida</p>
           <p>
-            {suspendidas.length ? `La OSI ${suspendidas.join(", ")} está suspendida. ` : "Su OSI está suspendida. "}
-            Mientras tanto no se aprueba ni se procesa.{" "}
-            {info.puede_reactivar
-              ? "Le queda otra OSI activa: puedes reactivarla aquí."
-              : "Se reactiva sola cuando se reactive la OSI (en el calendario de servicios, «Reactivar»)."}
+            {info.sin_fecha
+              ? `La sesión de esta requisición se reagendó sin fecha. No se aprueba ni se procesa. Se reactiva sola al ponerle fecha en el calendario de servicios.${
+                  info.puede_reactivar ? " También puedes reactivarla aquí." : ""
+                }`
+              : `${suspendidas.length ? `La OSI ${suspendidas.join(", ")} está suspendida. ` : "Su OSI está suspendida. "}Mientras tanto no se aprueba ni se procesa. ${
+                  info.puede_reactivar
+                    ? "Le queda otra OSI activa: puedes reactivarla aquí."
+                    : "Se reactiva sola cuando se reactive la OSI (en el calendario de servicios, «Reactivar»)."
+                }`}
           </p>
           {error ? <p className="mt-1 font-medium text-rose-700">{error}</p> : null}
         </div>

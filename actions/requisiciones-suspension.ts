@@ -8,15 +8,17 @@ const ESTATUS_SUSPENDIDA = 39;
 export type SuspensionRequisicion = {
   suspendida_at: string | null;
   osis: Array<{ id_osi: number; nro_osi: string | null; suspendida: boolean }>;
-  /** A mano solo si le queda alguna OSI que no está suspendida. */
+  /** La sesión se reagendó y todavía no tiene fecha. Se reactiva sola al ponérsela. */
+  sin_fecha: boolean;
+  /** A mano, si le queda alguna OSI que no está suspendida. */
   puede_reactivar: boolean;
 };
 
-/** Por qué está suspendida una requisición y si se puede reactivar desde aquí. Una sola onda de lecturas. */
+/** Por qué está suspendida una requisición y si se puede reactivar desde aquí. */
 export async function getSuspensionRequisicion(id: number): Promise<SuspensionRequisicion | null> {
   const supabase = await createClient();
   const [{ data: req }, { data: ligadas }] = await Promise.all([
-    supabase.from("requisiciones").select("id_osi, suspendida_at").eq("id", id).maybeSingle(),
+    supabase.from("requisiciones").select("id_osi, id_sesion, suspendida_at").eq("id", id).maybeSingle(),
     supabase.from("requisiciones_osis").select("id_osi").eq("id_requisicion", id),
   ]);
   if (!req) return null;
@@ -31,9 +33,16 @@ export async function getSuspensionRequisicion(id: number): Promise<SuspensionRe
     nro_osi: o.nro_osi_secuencial,
     suspendida: o.id_estatus === ESTATUS_SUSPENDIDA,
   }));
+  const id_sesion = (req.id_sesion as number | null) ?? null;
+  let sin_fecha = false;
+  if (id_sesion) {
+    const { data, error } = await supabase.rpc("fn_req_sesion_sin_fecha" as never, { p_id_sesion: id_sesion } as never);
+    if (!error) sin_fecha = data === true;
+  }
   return {
     suspendida_at: (req.suspendida_at as string | null) ?? null,
     osis: lista,
+    sin_fecha,
     puede_reactivar: lista.some((o) => !o.suspendida),
   };
 }

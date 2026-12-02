@@ -22,7 +22,7 @@ export const ACCION_UI: Record<AccionSesion, { titulo: string; descripcion: stri
   },
   reagendar: {
     titulo: "Reagendar",
-    descripcion: "No se dio, pero se va a dar. La fecha nueva puede quedar pendiente.",
+    descripcion: "No se dio, pero se va a dar. Con fecha, la requisición de esa sesión se reactiva sola. Sin fecha, queda suspendida.",
     boton: "Reagendar sesión",
     color: "border-violet-200 text-violet-800 hover:bg-violet-50",
     activo: "border-violet-500 bg-violet-50 ring-1 ring-violet-500",
@@ -39,6 +39,10 @@ export const ACCION_UI: Record<AccionSesion, { titulo: string; descripcion: stri
     texto: "text-rose-700",
   },
 };
+
+/** Reagendar una sesión suspendida: la requisición solo vuelve si hay fecha. */
+export const TEXTO_REACTIVAR_SESION =
+  "Con fecha, la sesión vuelve a la agenda y su requisición se reactiva sola. Sin fecha, la requisición queda suspendida.";
 
 /** Título de la acción según la sesión: reagendar una suspendida es «Reactivar». */
 export function titulo_accion(accion: AccionSesion, estado: EstadoSesion): string {
