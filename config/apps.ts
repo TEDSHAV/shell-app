@@ -748,6 +748,19 @@ export const apps: AppConfig[] = [
         ],
       },
       {
+        groupLabel: "ADMINISTRACIÓN",
+        department: "negocios",
+        links: [
+          {
+            label: "Trazabilidad del dinero",
+            path: "/trazabilidad",
+            href: "/requisiciones/trazabilidad",
+            icon: ArrowLeftRight,
+            requiresTrazabilidad: true,
+          },
+        ],
+      },
+      {
         groupLabel: "Indicador",
         department: "marketing",
         links: [
@@ -756,6 +769,19 @@ export const apps: AppConfig[] = [
             path: "/marketing",
             icon: Target,
             requiredPermissions: ["reportes:access:leads"],
+          },
+        ],
+      },
+      {
+        groupLabel: "ADMINISTRACIÓN",
+        department: "administracion",
+        links: [
+          {
+            label: "Trazabilidad del dinero",
+            path: "/trazabilidad",
+            href: "/requisiciones/trazabilidad",
+            icon: ArrowLeftRight,
+            requiresTrazabilidad: true,
           },
         ],
       },
