@@ -1462,7 +1462,7 @@ export const apps: AppConfig[] = [
     requiredRoles: ["ted", "gerencia"],
     navLinks: [
       {
-        groupLabel: "El mes",
+        groupLabel: "Objetivos",
         icon: Target,
         collapsible: "always",
         links: [
