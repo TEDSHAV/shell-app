@@ -18,12 +18,14 @@ export function TicketListCard({
   viewer,
   as = "div",
   onClick,
+  struck = false,
   children,
 }: {
   ticket: TicketRow;
   viewer: "inbox" | "mine";
   as?: "div" | "button";
   onClick?: () => void;
+  struck?: boolean;
   children?: ReactNode;
 }) {
   const tone = PRIORIDAD_TONE[ticket.prioridad];
@@ -49,7 +51,12 @@ export function TicketListCard({
               </span>
             ) : null}
           </div>
-          <p className="mt-1.5 truncate text-[15px] font-semibold tracking-tight text-slate-900">
+          <p
+            className={cn(
+              "mt-1.5 truncate text-[15px] font-semibold tracking-tight text-slate-900",
+              struck && "text-slate-400 line-through",
+            )}
+          >
             {ticket.titulo}
           </p>
           <p className="mt-0.5 truncate text-xs text-slate-500">

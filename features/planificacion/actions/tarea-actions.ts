@@ -18,13 +18,20 @@ import {
   stamp_check_times,
 } from "../lib/tarea-checklist";
 import { createAdminClient } from "@/lib/supabase/server";
-import { sync_ticket_on_tarea_done } from "@/features/tickets/actions/ticket-actions";
+import {
+  link_ticket_to_tarea,
+  sync_ticket_on_tarea_done,
+} from "@/features/tickets/actions/ticket-actions";
 
 function revalidate_plan() {
   revalidatePath("/ted/planificacion");
   revalidatePath("/ted/planificacion/tareas");
   revalidatePath("/ted/planificacion/objetivos");
   revalidatePath("/ted/planificacion/cubrir");
+  revalidatePath("/ted/planificacion/mes");
+  revalidatePath("/ted/planificacion/cierre");
+  revalidatePath("/ted/planificacion/estructura");
+  revalidatePath("/ted/planificacion/informe");
 }
 
 async function next_tarea_orden(
@@ -204,6 +211,7 @@ export async function save_plan_tarea(
       entregable_version: null,
       created_by: user_id,
       orden: await next_tarea_orden(supabase, modulo_id),
+      ticket_id: input.ticket_id ?? null,
     } as never)
     .select("id")
     .single();
@@ -219,6 +227,10 @@ export async function save_plan_tarea(
     input.asignado_ids ?? (input.asignado_id ? [input.asignado_id] : []),
   );
   if (!assigned.ok) return assigned;
+  const ticket_id = input.ticket_id ?? 0;
+  if (ticket_id > 0) {
+    await link_ticket_to_tarea(supabase, ticket_id, new_id, user_id);
+  }
   return { ok: true, id: new_id };
 }
 

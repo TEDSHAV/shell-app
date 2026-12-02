@@ -127,7 +127,9 @@ function resolve_ted_area(
   if (
     pathname.startsWith("/ted/planificacion/objetivos") ||
     pathname.startsWith("/ted/planificacion/cubrir") ||
-    pathname.startsWith("/ted/planificacion/informe")
+    pathname.startsWith("/ted/planificacion/mes") ||
+    pathname.startsWith("/ted/planificacion/informe") ||
+    pathname.startsWith("/ted/planificacion/cierre")
   ) {
     return "objetivos";
   }
