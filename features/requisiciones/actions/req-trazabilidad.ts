@@ -197,9 +197,23 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
             .select("id,nro_presupuesto")
             .in("id", lote);
           if (ppto_error) throw new Error(ppto_error.message);
+          const { data: detalles, error: det_error } = await admin
+            .from("presupuesto_detalles")
+            .select("id_presupuesto,total_item")
+            .in("id_presupuesto", lote);
+          if (det_error) throw new Error(det_error.message);
+          const total_por_id = new Map<number, number>();
+          for (const detalle of detalles || []) {
+            const previo = total_por_id.get(detalle.id_presupuesto) ?? 0;
+            total_por_id.set(
+              detalle.id_presupuesto,
+              Math.round((previo + Number(detalle.total_item ?? 0)) * 100) / 100,
+            );
+          }
           return (filas || []).map((fila) => ({
             id: fila.id,
             nro: fila.nro_presupuesto != null ? String(fila.nro_presupuesto) : null,
+            total: total_por_id.get(fila.id) ?? null,
           }));
         })
       : [];

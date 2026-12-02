@@ -72,7 +72,7 @@ export function CadenaTraza({ piezas }: { piezas: Pieza[] }) {
         clave: id_ppto,
         tipo: "Presupuesto",
         codigo: ecc.nro_presupuesto ? `#${ecc.nro_presupuesto}` : "Sin presupuesto",
-        monto: null,
+        monto: ecc.total_presupuesto != null ? usd(ecc.total_presupuesto) : null,
         linea: `ECC ${ecc.nro_ecc}`,
         href: ecc.href_presupuesto,
       });

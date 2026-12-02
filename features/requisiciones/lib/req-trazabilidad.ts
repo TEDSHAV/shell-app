@@ -76,6 +76,8 @@ export type EccTrazaInput = {
 export type PptoTrazaInput = {
   id: number;
   nro: string | null;
+  /** Suma de las líneas del presupuesto. */
+  total?: number | null;
 };
 
 export type ReqTraza = {
@@ -128,6 +130,7 @@ export type EccTraza = {
   is_st: boolean;
   id_presupuesto: number | null;
   nro_presupuesto: string | null;
+  total_presupuesto: number | null;
   id_trato: number | null;
   nivel: NivelSalud;
   osis: OsiTraza[];
@@ -279,6 +282,7 @@ export function agrupar_trazabilidad(params: {
       is_st: Boolean(ecc?.is_st),
       id_presupuesto,
       nro_presupuesto: ppto?.nro ?? (id_presupuesto != null ? String(id_presupuesto) : null),
+      total_presupuesto: ppto?.total ?? null,
       id_trato: ecc?.id_trato ?? null,
       osis: osi_cards,
       cierre,
