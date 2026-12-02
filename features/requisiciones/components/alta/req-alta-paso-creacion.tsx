@@ -83,7 +83,7 @@ export function ReqAltaPasoCreacion({
         <h2 className="text-lg font-semibold text-gray-900">Pedido</h2>
         <p className="mt-1 text-sm text-gray-600">
           {clase === "servicio_directo" && ambito === "tecnico"
-            ? "Pedido contra la OSI de servicio técnico. No trae la jornada de un curso (traslado, honorarios, informe). Añada lo que se va a gastar."
+            ? "Pedido contra la OSI de servicio técnico. Trae el traslado y la impresión estipulados en la OSI. Lo demás se añade como ítem."
             : clase === "servicio_directo"
             ? "Misma hoja de siempre: recursos de la OSI (horas × tarifa) y, si hace falta, ítems extra. Lo de depósito se activa en Revisar."
             : clase === "servicio_extra"
@@ -116,7 +116,11 @@ export function ReqAltaPasoCreacion({
         />
         <ReqAltaTablaDetalles
           modo="editar"
-          mostrar_osi={precarga_jornada_capacitacion(clase, ambito)}
+          mostrar_osi={
+            precarga_jornada_capacitacion(clase, ambito) ||
+            (clase === "servicio_directo" && ambito === "tecnico")
+          }
+          osi_modo={ambito === "tecnico" ? "tecnico" : "jornada"}
           osi_fixed={form.osi_fixed_items}
           on_fixed={set_fixed}
           lineas={lineas}

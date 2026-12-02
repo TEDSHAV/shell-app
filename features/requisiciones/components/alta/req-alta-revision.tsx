@@ -154,7 +154,11 @@ export function ReqAltaEstatusFinal({
         <ReqAltaCabecera form={form} clase={clase} modo="ver" />
         <ReqAltaTablaDetalles
           modo="ver"
-          mostrar_osi={precarga_jornada_capacitacion(clase, ambito)}
+          mostrar_osi={
+            precarga_jornada_capacitacion(clase, ambito) ||
+            (clase === "servicio_directo" && ambito === "tecnico")
+          }
+          osi_modo={ambito === "tecnico" ? "tecnico" : "jornada"}
           osi_fixed={form.osi_fixed_items}
           lineas={lineas}
           cajon={cajon}

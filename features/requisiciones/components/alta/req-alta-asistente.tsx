@@ -29,7 +29,10 @@ import {
   empty_alta_form,
   form_de_hermana,
 } from "../../lib/req-alta-form";
-import { build_osi_fixed_item } from "../../lib/req-osi-precarga";
+import {
+  build_osi_fixed_item,
+  build_osi_fixed_tecnico,
+} from "../../lib/req-osi-precarga";
 import {
   empty_linea_draft,
   linea_total,
@@ -40,7 +43,6 @@ import {
   sesiones_de_osi,
   type ReqAltaRestock,
 } from "../../lib/req-alta-restock";
-import { isCapacitacionDept } from "@/lib/requisiciones-gerencia";
 import {
   pasos_visibles_alta,
   type PasoAlta,
@@ -161,8 +163,7 @@ export function ReqAltaAsistente({
         : "Capacitación";
     const es_tecnico =
       ambito_from_tipo_servicio(next.tipo_servicio, next.servicio) === "tecnico";
-    if (!trae_recursos_osi(clase) || es_tecnico) {
-      // Extra, o ST: la OSI solo se liga. No se copian traslado, honorarios ni informe de un curso.
+    if (!trae_recursos_osi(clase)) {
       setForm((prev) => ({
         ...prev,
         selectedOSIs: [next],
@@ -177,6 +178,23 @@ export function ReqAltaAsistente({
         honorarios_total: 0,
         informe_final_total: 0,
       }));
+      return;
+    }
+    if (es_tecnico) {
+      const fixed = build_osi_fixed_tecnico(next);
+      setForm((prev) =>
+        apply_fixed_to_form(
+          {
+            ...prev,
+            selectedOSIs: [next],
+            osi_fixed_items: [fixed],
+            id_sesion: sesion?.id_sesion ?? null,
+            selectedSesion: sesion,
+            tipo_servicio,
+          },
+          fixed,
+        ),
+      );
       return;
     }
     const fixed = build_osi_fixed_item(next, sesion);
@@ -274,14 +292,12 @@ export function ReqAltaAsistente({
     }
     setBusy(true);
     try {
-      const cap =
-        clase === "servicio_directo" &&
-        isCapacitacionDept(form.departamento);
       const result = await save_req_with_lineas_safe_action({
         form: {
           ...form,
           clase_pedido: clase,
-          osi_fixed_items: cap ? form.osi_fixed_items : [],
+          osi_fixed_items:
+            clase === "servicio_directo" ? form.osi_fixed_items : [],
         },
         lineas,
         cajon,

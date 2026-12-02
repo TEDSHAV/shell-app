@@ -9,11 +9,13 @@ export function ReqAltaOsiBlock({
   item_start,
   edit,
   on_patch,
+  modo = "jornada",
 }: {
   fi: OSIFixedItem;
   item_start: number;
   edit: boolean;
   on_patch: (updates: Partial<OSIFixedItem>) => void;
+  modo?: "jornada" | "tecnico";
 }) {
   const traslado =
     Number(fi.dias_traslado || 0) * Number(fi.costo_traslado || 0);
@@ -34,7 +36,7 @@ export function ReqAltaOsiBlock({
         <td className="border-r border-gray-300 p-2" />
         <td className="border-r border-gray-300 p-2">
           <div className="flex flex-wrap items-center gap-2">
-            {edit ? (
+            {edit && modo !== "tecnico" ? (
               <NumberInput
                 value={fi.dias_traslado || 0}
                 allowDecimal={false}
@@ -42,11 +44,13 @@ export function ReqAltaOsiBlock({
                 className="h-6 w-12 border-gray-300 p-1 text-center"
                 onValueChange={(v) => on_patch({ dias_traslado: v })}
               />
-            ) : (
+            ) : modo !== "tecnico" ? (
               <span className="font-bold">{fi.dias_traslado || 0}</span>
-            )}
+            ) : null}
             <span className="text-[10px] font-medium uppercase">
-              DÍAS DE TRASL. COSTO X C/U $
+              {modo === "tecnico"
+                ? "TRASLADO ESTIPULADO EN LA OSI $"
+                : "DÍAS DE TRASL. COSTO X C/U $"}
             </span>
             {edit ? (
               <NumberInput
@@ -92,6 +96,8 @@ export function ReqAltaOsiBlock({
         <td className="p-2" />
         {edit ? <td /> : null}
       </tr>
+      {modo === "tecnico" ? null : (
+      <>
       <tr className="border-b border-gray-300">
         <td className="border-r border-gray-300 p-2 text-center font-bold">
           {item_start + 2}
@@ -159,6 +165,8 @@ export function ReqAltaOsiBlock({
         <td className="p-2" />
         {edit ? <td /> : null}
       </tr>
+      </>
+      )}
       <tr className="border-b border-gray-300 bg-gray-50">
         <td colSpan={4} className="p-2 text-right text-[10px] font-bold uppercase">
           Subtotal OSI {fi.nro_osi}:

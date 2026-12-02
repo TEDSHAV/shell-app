@@ -21,6 +21,7 @@ import { ReqDescripcionCombo } from "./req-descripcion-combo";
 export function ReqAltaTablaDetalles({
   modo,
   mostrar_osi,
+  osi_modo = "jornada",
   osi_fixed,
   on_fixed,
   lineas,
@@ -32,6 +33,7 @@ export function ReqAltaTablaDetalles({
 }: {
   modo: "editar" | "ver";
   mostrar_osi: boolean;
+  osi_modo?: "jornada" | "tecnico";
   osi_fixed: OSIFixedItem[];
   on_fixed?: (next: OSIFixedItem[]) => void;
   lineas: ReqLineaDraft[];
@@ -85,13 +87,14 @@ export function ReqAltaTablaDetalles({
           {mostrar_osi
             ? osi_fixed.map((fi) => {
                 const start = n;
-                n += 4;
+                n += osi_modo === "tecnico" ? 2 : 4;
                 return (
                   <Fragment key={fi.id_osi}>
                     <ReqAltaOsiBlock
                       fi={fi}
                       item_start={start}
                       edit={edit}
+                      modo={osi_modo}
                       on_patch={(updates) =>
                         on_fixed?.(
                           osi_fixed.map((row) =>

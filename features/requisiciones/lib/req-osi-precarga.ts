@@ -34,6 +34,28 @@ export function build_osi_fixed_item(
   };
 }
 
+/** Traslado e impresión ya estipulados en la OSI técnica. Sin jornada de curso. */
+export function build_osi_fixed_tecnico(osi: OSIFullData): OSIFixedItem {
+  const row = osi as OSIFullData & { traslado_externo?: number | null };
+  const traslado =
+    Number(row.costo_traslado ?? 0) + Number(row.traslado_externo ?? 0);
+  return {
+    id_osi: osi.id_osi,
+    nro_osi: osi.nro_osi,
+    dias_traslado: 1,
+    costo_traslado: traslado,
+    impresion_total: Number(osi.costo_impresion_material ?? 0),
+    honorarios_horas: 0,
+    honorarios_costo_hora: 0,
+    honorarios_total: 0,
+    informe_final_total: 0,
+    verificacion_traslado: "pendiente",
+    verificacion_impresion: "pendiente",
+    verificacion_honorarios: "pendiente",
+    verificacion_informe_final: "pendiente",
+  };
+}
+
 export function patch_osi_fixed(
   current: OSIFixedItem,
   updates: Partial<OSIFixedItem>,
