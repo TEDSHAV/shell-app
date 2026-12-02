@@ -78,3 +78,35 @@ export function margenes_de_requisicion(
     total: redondear(directos + impuestos + utilidad + gadmin),
   };
 }
+
+export type GananciaTraza = {
+  directos: number;
+  impuestos: number;
+  utilidad: number;
+  gadmin: number;
+  total: number;
+};
+
+/**
+ * Lo que queda a favor: costos directos no pedidos y utilidad no gastada.
+ * El impuesto no entra. El gasto admin no suma; si se usó, esa parte es pérdida.
+ */
+export function ganancia_de_ecc(params: {
+  directos_ecc: number;
+  directos_req: number;
+  utilidad_ecc: number;
+  utilidad_usada: number;
+  gadmin_usado: number;
+}): GananciaTraza {
+  const directos = redondear(params.directos_ecc - params.directos_req);
+  const utilidad = redondear(params.utilidad_ecc - Math.max(0, params.utilidad_usada));
+  const usado = Math.max(0, params.gadmin_usado);
+  const gadmin = usado > 0 ? redondear(-usado) : 0;
+  return {
+    directos,
+    impuestos: 0,
+    utilidad,
+    gadmin,
+    total: redondear(directos + utilidad + gadmin),
+  };
+}

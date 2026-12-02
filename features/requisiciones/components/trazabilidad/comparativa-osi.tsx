@@ -3,14 +3,14 @@
 import { useState } from "react";
 
 import type { OsiTrazaVista } from "@/features/requisiciones/actions/req-trazabilidad";
-import { margenes_como_la_osi, margenes_de_requisicion, type MargenDocumento } from "@/features/requisiciones/lib/margenes-ecc";
+import { ganancia_de_ecc, margenes_como_la_osi, margenes_de_requisicion, type MargenDocumento } from "@/features/requisiciones/lib/margenes-ecc";
 import type { EccTraza, NivelSalud, ReqTraza } from "@/features/requisiciones/lib/req-trazabilidad";
 import { NIVEL_SALUD_LABEL } from "@/lib/osi-nivel-salud";
 
 import { tono_nivel, usd } from "./formato";
 
 const COLUMNAS =
-  "grid grid-cols-[minmax(7rem,1.1fr)_repeat(3,minmax(5.5rem,0.75fr))_minmax(5.5rem,0.7fr)_minmax(0,1.15fr)] items-center gap-x-2";
+  "grid grid-cols-[minmax(6.5rem,1fr)_repeat(3,minmax(4.5rem,0.7fr))_repeat(2,minmax(4.5rem,0.65fr))_minmax(0,1.15fr)] items-center gap-x-2";
 
 function queda_entre(ecc: number | null, osi: number, req: number): number {
   const base = Number(ecc ?? 0);
@@ -30,6 +30,7 @@ function Fila({
   osi,
   req,
   diferencia,
+  ganancia,
   lectura,
   desglose,
 }: {
@@ -38,8 +39,9 @@ function Fila({
   osi: string;
   req: string;
   diferencia: string;
+  ganancia: string;
   lectura: string;
-  desglose?: Array<{ titulo: string; req: string; diferencia: string }>;
+  desglose?: Array<{ titulo: string; req: string; diferencia: string; ganancia?: string }>;
 }) {
   return (
     <>
@@ -48,7 +50,8 @@ function Fila({
         <span className="text-right text-xs tabular-nums text-slate-700">{ecc}</span>
         <span className="text-right text-xs tabular-nums text-slate-800">{osi}</span>
         <span className="text-right text-xs font-semibold tabular-nums text-slate-950">{req}</span>
-        <span className="text-right text-xs font-semibold tabular-nums text-slate-900">{diferencia}</span>
+        <span className="text-right text-xs tabular-nums text-slate-700">{diferencia}</span>
+        <span className="text-right text-xs font-semibold tabular-nums text-emerald-900">{ganancia}</span>
         <span className="text-right text-xs text-slate-500">{lectura}</span>
       </div>
       {desglose?.map((item) => (
@@ -58,6 +61,7 @@ function Fila({
           <span />
           <span className="text-right text-[11px] tabular-nums text-slate-700">{item.req}</span>
           <span className="text-right text-[11px] tabular-nums text-slate-500">{item.diferencia}</span>
+          <span className="text-right text-[11px] tabular-nums text-slate-500">{item.ganancia ?? "—"}</span>
           <span />
         </div>
       ))}
@@ -73,7 +77,7 @@ function positivo(value: number | null | undefined, respaldo: number | null | un
 
 function suma(
   reqs: ReqTraza[],
-  campo: keyof Pick<ReqTraza, "cost_req" | "from_pool">,
+  campo: keyof Pick<ReqTraza, "cost_req" | "from_pool" | "from_gadmin">,
 ): number {
   const total = reqs
     .filter((req) => req.cuenta_en_cierre)
@@ -121,6 +125,7 @@ export function ComparativaOsi({
   const varias = vivas.length > 1;
   const pedido = suma(orden, "cost_req");
   const de_utilidad = suma(orden, "from_pool");
+  const de_gadmin = suma(orden, "from_gadmin");
   const nivel_final = peor(orden);
   const de_osi = margenes_como_la_osi({
     is_st: osi.is_st || ecc.is_st,
@@ -144,6 +149,13 @@ export function ComparativaOsi({
         Number(ecc.gadmin ?? 0)) *
         100,
     ) / 100;
+  const ganado = ganancia_de_ecc({
+    directos_ecc: Number(ecc.costos_directos ?? 0),
+    directos_req: pedido,
+    utilidad_ecc: Number(ecc.utilidad ?? 0),
+    utilidad_usada: de_utilidad,
+    gadmin_usado: de_gadmin,
+  });
   const por_req = new Map<number, MargenDocumento>(
     orden.map((req) => [req.id, margenes_de_requisicion(de_osi, req.cost_req, osi.costo)]),
   );
@@ -195,6 +207,7 @@ export function ComparativaOsi({
             )}
           </span>
           <span className="text-right">ECC − req</span>
+          <span className="text-right">Ganancia</span>
           <span className="text-right">Cómo se lee</span>
         </div>
         <Fila
@@ -203,6 +216,7 @@ export function ComparativaOsi({
           osi={NIVEL_SALUD_LABEL[osi.nivel]}
           req={NIVEL_SALUD_LABEL[nivel_final]}
           diferencia="—"
+          ganancia="—"
           lectura={
             osi.nivel === nivel_final
               ? lectura_final(nivel_final, de_utilidad)
@@ -224,7 +238,8 @@ export function ComparativaOsi({
           osi={usd(de_osi.directos)}
           req={usd(de_req.directos)}
           diferencia={firmado(queda_entre(ecc.costos_directos, de_osi.directos, de_req.directos))}
-          lectura={`Traslado, honorarios, impresión e informe.${nota_suma}`}
+          ganancia={firmado(ganado.directos)}
+          lectura={`ECC menos lo pedido en costos directos.${nota_suma}`}
           desglose={partes("directos")}
         />
         <Fila
@@ -233,7 +248,8 @@ export function ComparativaOsi({
           osi={usd(de_osi.impuestos)}
           req={usd(de_req.impuestos)}
           diferencia={firmado(queda_entre(ecc.impuestos, de_osi.impuestos, de_req.impuestos))}
-          lectura="La misma tasa de la ECC sobre directos, gasto admin y utilidad"
+          ganancia="—"
+          lectura="El impuesto no es ganancia"
           desglose={partes("impuestos")}
         />
         <Fila
@@ -242,7 +258,12 @@ export function ComparativaOsi({
           osi={usd(de_osi.utilidad)}
           req={usd(de_req.utilidad)}
           diferencia={firmado(queda_entre(ecc.utilidad, de_osi.utilidad, de_req.utilidad))}
-          lectura="La misma tasa de la ECC sobre los costos directos"
+          ganancia={firmado(ganado.utilidad)}
+          lectura={
+            de_utilidad <= 0
+              ? "No se usó utilidad. Queda disponible toda la de la ECC"
+              : `Se usaron ${usd(de_utilidad)} de utilidad. Quedan ${usd(ganado.utilidad)}`
+          }
           desglose={partes("utilidad")}
         />
         <Fila
@@ -251,7 +272,12 @@ export function ComparativaOsi({
           osi={usd(de_osi.gadmin)}
           req={usd(de_req.gadmin)}
           diferencia={firmado(queda_entre(ecc.gadmin, de_osi.gadmin, de_req.gadmin))}
-          lectura="Sigue las horas, o los días si es servicio técnico. Si no cambian, queda igual"
+          ganancia={firmado(ganado.gadmin)}
+          lectura={
+            de_gadmin <= 0
+              ? "No se usó gasto admin. No suma ganancia"
+              : `Se usaron ${usd(de_gadmin)}. Eso es pérdida y se resta de la ganancia`
+          }
           desglose={partes("gadmin")}
         />
         <Fila
@@ -260,7 +286,8 @@ export function ComparativaOsi({
           osi={usd(de_osi.total)}
           req={usd(de_req.total)}
           diferencia={firmado(queda_entre(total_ecc, de_osi.total, de_req.total))}
-          lectura="ECC − OSI + (OSI − requisición). Lo que la ECC no entregó en estos pedidos"
+          ganancia={firmado(ganado.total)}
+          lectura="Costos directos no pedidos, más la utilidad que quedó, menos el gasto admin que se usó"
           desglose={partes("total")}
         />
       </div>

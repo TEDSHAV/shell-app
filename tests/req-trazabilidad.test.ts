@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 
 import { agrupar_trazabilidad, carpetas_trazabilidad, texto_sesion } from "../features/requisiciones/lib/req-trazabilidad";
-import { margenes_como_la_osi, margenes_de_requisicion } from "../features/requisiciones/lib/margenes-ecc";
+import { margenes_como_la_osi, margenes_de_requisicion, ganancia_de_ecc } from "../features/requisiciones/lib/margenes-ecc";
 
 describe("agrupar_trazabilidad", () => {
   it("agrupa ECC, presupuesto y OSI, y el cierre ignora la rechazada", () => {
@@ -152,5 +152,26 @@ describe("agrupar_trazabilidad", () => {
     const mitad = margenes_de_requisicion(osi, 48.5, 97);
     assert.equal(mitad.directos, 48.5);
     assert.ok(mitad.utilidad < osi.utilidad);
+    const gana = ganancia_de_ecc({
+      directos_ecc: 236.34,
+      directos_req: 97,
+      utilidad_ecc: 75.26,
+      utilidad_usada: 0,
+      gadmin_usado: 0,
+    });
+    assert.equal(gana.directos, 139.34);
+    assert.equal(gana.utilidad, 75.26);
+    assert.equal(gana.gadmin, 0);
+    assert.equal(gana.total, 214.6);
+    const usada = ganancia_de_ecc({
+      directos_ecc: 236.34,
+      directos_req: 97,
+      utilidad_ecc: 75.26,
+      utilidad_usada: 20,
+      gadmin_usado: 10,
+    });
+    assert.equal(usada.utilidad, 55.26);
+    assert.equal(usada.gadmin, -10);
+    assert.equal(usada.total, 184.6);
   });
 });
