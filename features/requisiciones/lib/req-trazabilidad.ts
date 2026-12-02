@@ -252,7 +252,7 @@ export type ModoCarpeta = "trato" | "presupuesto" | "ecc" | "osi" | "requisicion
 
 export type PiezaCarpeta<T extends EccTraza> = {
   ecc: T;
-  osi: OsiTraza;
+  osi: T["osis"][number];
   reqs: ReqTraza[];
 };
 
