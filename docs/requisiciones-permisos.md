@@ -117,7 +117,7 @@ El depto que cubre un coordinador/líder **no** va en el slug: sale del **organi
 | `requisiciones:gestion:process` | Verificar ítems, procesar, rechazar en Admin, tasa, OSI, banco del facilitador. |
 | `requisiciones:gestion:edit` | Editar como tramitador (req ajena), con diff al creador. También permite a **Administración operativa** corregir el **departamento** de una requisición ya emitida (detalle). |
 
-Nadie aprueba la suya. Externas no usan sellos de líder/coordinador. El extra de costos guarda el nivel (N3 a N0) y la externa entra de inmediato al trámite de Administración (`process`). El conteo del último nivel está en `/requisiciones/trazabilidad`.
+Nadie aprueba la suya. Externas no usan sellos de líder/coordinador. El extra de costos guarda el nivel (N3 a N0) y la externa entra de inmediato al trámite de Administración (`process`). El conteo del último nivel está en `/requisiciones/trazabilidad` (solo gerencia y admin TED).
 
 ---
 

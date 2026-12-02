@@ -64,6 +64,9 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
     tarjetas: [],
     error: null,
   };
+  if (!(await puede_ver_trazabilidad())) {
+    return { ...vacio, error: "No tienes acceso a la trazabilidad." };
+  }
   try {
     const admin = await createAdminClient();
     const { data, error } = await admin

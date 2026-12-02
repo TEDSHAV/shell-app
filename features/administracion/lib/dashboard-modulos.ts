@@ -101,6 +101,7 @@ export function modulo_requisiciones(
   access: RequisicionAccess,
   datos: DatosRequisiciones,
   puede_catalogo: boolean,
+  puede_trazabilidad = false,
 ): ModuloDashboard | null {
   const ve_lista =
     access.can_access_own || access.can_access_depto || access.can_create;
@@ -191,9 +192,11 @@ export function modulo_requisiciones(
       href: "/requisiciones/gestion",
       icon: ClipboardList,
     });
+  }
+  if (puede_trazabilidad) {
     accesos.push({
       label: "Trazabilidad del dinero",
-      descripcion: "Cómo cierra la ECC, el presupuesto, la OSI y cada requisición.",
+      descripcion: "Carpetas de ECC, su total y cómo cierra cada OSI y requisición.",
       href: "/requisiciones/trazabilidad",
       icon: Landmark,
     });
