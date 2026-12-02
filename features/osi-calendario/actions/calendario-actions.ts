@@ -20,8 +20,6 @@ const SESION_COLUMNS_BASE =
 /** Columnas de 20261104170000_osi_sesion_permisos_por_accion; si la migración no está, se lee sin ellas. */
 const SESION_COLUMNS = `${SESION_COLUMNS_BASE}, no_se_dio, no_se_dio_at, no_se_dio_nota`;
 
-const TIPO_ST = "tipo_servicio.ilike.%servicios tecnicos%,tipo_servicio.ilike.%servicio tecnico%";
-
 /** Un permiso por acción (ejecutar, reagendar, cancelar). Una vez por petición. */
 export const getPermisosSesionOSI = cache(async (): Promise<PermisosSesion> => {
   const perms = await getUserPermissionsByApp();
@@ -49,29 +47,19 @@ export async function getCalendarioMes(mes_param?: string | null): Promise<Resul
   ]);
   if (access === "none") return { ok: false, error: "Sin acceso a OSIs" };
 
-  const con_acceso = <Q extends { ilike: (c: string, v: string) => Q; or: (f: string) => Q }>(q: Q): Q => {
-    if (access === "capacitacion") return q.ilike("tipo_servicio", "%capacitacion%");
-    if (access === "servicios_tecnicos") return q.or(TIPO_ST);
-    return q;
-  };
-
   const leer = (columnas: string) =>
     Promise.all([
-      con_acceso(
-        supabase
-          .from("v_osi_sesion_calendario")
-          .select(columnas)
-          .gte("fecha_efectiva", desde)
-          .lte("fecha_efectiva", hasta),
-      ),
-      con_acceso(
-        supabase
-          .from("v_osi_sesion_calendario")
-          .select(columnas)
-          .eq("id_estatus_sesion", ESTATUS_REAGENDADO)
-          .is("fecha_reagendada", null)
-          .is("fecha_ejecutada", null),
-      ),
+      supabase
+        .from("v_osi_sesion_calendario")
+        .select(columnas)
+        .gte("fecha_efectiva", desde)
+        .lte("fecha_efectiva", hasta),
+      supabase
+        .from("v_osi_sesion_calendario")
+        .select(columnas)
+        .eq("id_estatus_sesion", ESTATUS_REAGENDADO)
+        .is("fecha_reagendada", null)
+        .is("fecha_ejecutada", null),
     ]);
 
   let [mes_res, pendientes_res] = await leer(SESION_COLUMNS);
