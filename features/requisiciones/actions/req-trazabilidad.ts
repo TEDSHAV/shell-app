@@ -1,5 +1,6 @@
 "use server";
 
+import { isPlanGerenciaUser, isTedMember } from "@/actions/ted";
 import { getAppById } from "@/config/apps";
 import { createAdminClient } from "@/lib/supabase/server";
 import {
@@ -50,6 +51,12 @@ type FilaReq = {
   aumento_costos_analisis: AnalisisTraza | null;
 };
 
+/** Gerencia de TED y el operador admin TED. El resto de Administración no entra. */
+export async function puede_ver_trazabilidad(): Promise<boolean> {
+  const [gerencia, ted] = await Promise.all([isPlanGerenciaUser(), isTedMember()]);
+  return gerencia || ted;
+}
+
 /** Externas con OSI: cadena ECC, presupuesto, OSI y requisición, con el nivel guardado. */
 export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadVista> {
   const vacio: TrazabilidadVista = {
@@ -87,18 +94,23 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
       if (osi_error) throw new Error(osi_error.message);
       const { data: vistas, error: vista_error } = await admin
         .from("v_osi_lista")
-        .select("id_osi,nro_osi")
+        .select("id_osi,nro_osi,servicio,nombre_empresa")
         .in("id_osi", lote);
       if (vista_error) throw new Error(vista_error.message);
-      const nro = new Map(
-        (vistas || []).map((vista) => [Number(vista.id_osi), vista.nro_osi]),
+      const vista_por_id = new Map(
+        (vistas || []).map((vista) => [Number(vista.id_osi), vista]),
       );
-      return (filas || []).map((fila) => ({
-        id: fila.id,
-        nro: nro.get(fila.id) || fila.nro_osi_secuencial,
-        id_ecc: fila.id_ecc,
-        id_presupuesto: fila.id_presupuesto,
-      }));
+      return (filas || []).map((fila) => {
+        const vista = vista_por_id.get(fila.id);
+        return {
+          id: fila.id,
+          nro: vista?.nro_osi || fila.nro_osi_secuencial,
+          id_ecc: fila.id_ecc,
+          id_presupuesto: fila.id_presupuesto,
+          servicio: vista?.servicio ?? null,
+          empresa: vista?.nombre_empresa ?? null,
+        };
+      });
     });
 
     const ecc_ids = [...new Set(osis.map((osi) => osi.id_ecc).filter((id) => id > 0))];
@@ -111,7 +123,7 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
           if (ecc_error) throw new Error(ecc_error.message);
           const { data: totales, error: tot_error } = await admin
             .from("ecc_totales")
-            .select("id_ecc,monto_utilidad,monto_gastos_admin")
+            .select("id_ecc,monto_utilidad,monto_gastos_admin,total_general,subtotal_costos_directos")
             .in("id_ecc", lote);
           if (tot_error) throw new Error(tot_error.message);
           const tot = new Map((totales || []).map((row) => [row.id_ecc, row]));
@@ -120,6 +132,8 @@ export async function cargar_trazabilidad_requisiciones(): Promise<TrazabilidadV
             nro: fila.nro_ecc != null ? String(fila.nro_ecc) : null,
             utilidad: tot.get(fila.id)?.monto_utilidad ?? null,
             gadmin: tot.get(fila.id)?.monto_gastos_admin ?? null,
+            total: tot.get(fila.id)?.total_general ?? null,
+            costos_directos: tot.get(fila.id)?.subtotal_costos_directos ?? null,
             id_presupuesto: fila.id_presupuesto_aprobado,
           }));
         })

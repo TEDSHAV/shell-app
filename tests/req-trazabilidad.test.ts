@@ -54,6 +54,8 @@ describe("agrupar_trazabilidad", () => {
     assert.equal(tarjeta.nro_ecc, "90");
     assert.equal(tarjeta.nro_presupuesto, "120");
     assert.equal(tarjeta.tiene_ultimo_nivel, true);
+    assert.equal(tarjeta.nivel, 0);
+    assert.equal(tarjeta.osis[0].nivel, 0);
     assert.equal(tarjeta.osis[0].nro_osi, "3586");
     assert.equal(tarjeta.osis[0].reqs[0].id, 2);
     assert.equal(tarjeta.cierre.extra, 40);

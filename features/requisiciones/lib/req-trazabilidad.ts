@@ -30,6 +30,8 @@ export type OsiTrazaInput = {
   nro: string;
   id_ecc: number | null;
   id_presupuesto: number | null;
+  servicio?: string | null;
+  empresa?: string | null;
 };
 
 export type EccTrazaInput = {
@@ -37,6 +39,8 @@ export type EccTrazaInput = {
   nro: string | null;
   utilidad: number | null;
   gadmin: number | null;
+  total?: number | null;
+  costos_directos?: number | null;
   id_presupuesto: number | null;
 };
 
@@ -64,6 +68,9 @@ export type ReqTraza = {
 export type OsiTraza = {
   id_osi: number;
   nro_osi: string;
+  servicio: string;
+  empresa: string;
+  nivel: NivelSalud;
   reqs: ReqTraza[];
   cierre: CierreDinero;
 };
@@ -73,8 +80,11 @@ export type EccTraza = {
   nro_ecc: string;
   utilidad: number | null;
   gadmin: number | null;
+  total: number | null;
+  costos_directos: number | null;
   id_presupuesto: number | null;
   nro_presupuesto: string | null;
+  nivel: NivelSalud;
   osis: OsiTraza[];
   cierre: CierreDinero;
   tiene_ultimo_nivel: boolean;
@@ -96,6 +106,13 @@ export type Trazabilidad = {
 function num(value: number | null | undefined): number {
   const n = Number(value ?? 0);
   return Number.isFinite(n) ? Math.round(n * 100) / 100 : 0;
+}
+
+function peor_nivel(reqs: ReqTraza[]): NivelSalud {
+  const vivos = reqs.filter((req) => req.cuenta_en_cierre);
+  const lista = vivos.length > 0 ? vivos : reqs;
+  if (lista.length === 0) return 3;
+  return Math.min(...lista.map((req) => req.nivel)) as NivelSalud;
 }
 
 function suma_cierre(reqs: ReqTraza[]): CierreDinero {
@@ -166,6 +183,9 @@ export function agrupar_trazabilidad(params: {
       return {
         id_osi,
         nro_osi: meta?.nro || String(id_osi),
+        servicio: meta?.servicio?.trim() || "",
+        empresa: meta?.empresa?.trim() || "",
+        nivel: peor_nivel(ordenadas),
         reqs: ordenadas,
         cierre: suma_cierre(ordenadas),
       };
@@ -190,11 +210,14 @@ export function agrupar_trazabilidad(params: {
       nro_ecc: ecc?.nro || (id_ecc != null ? String(id_ecc) : "Sin ECC"),
       utilidad: ecc?.utilidad ?? null,
       gadmin: ecc?.gadmin ?? null,
+      total: ecc?.total ?? null,
+      costos_directos: ecc?.costos_directos ?? null,
       id_presupuesto,
       nro_presupuesto: ppto?.nro ?? (id_presupuesto != null ? String(id_presupuesto) : null),
       osis: osi_cards,
       cierre,
-      tiene_ultimo_nivel: osi_cards.some((osi) => osi.reqs.some((req) => req.nivel === 0)),
+      nivel: peor_nivel(osi_cards.flatMap((osi) => osi.reqs)),
+      tiene_ultimo_nivel: osi_cards.some((osi) => osi.nivel === 0),
     };
   });
 
