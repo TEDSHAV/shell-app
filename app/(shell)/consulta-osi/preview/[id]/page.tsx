@@ -37,20 +37,6 @@ export default async function ConsultaOSIPreviewPage({
     notFound();
   }
 
-  if (accessFilter !== "all" && accessFilter !== "other") {
-    const tipoServicio = String(bundle.view_row?.tipo_servicio ?? "").toUpperCase();
-    if (accessFilter === "capacitacion" && !tipoServicio.includes("CAPACITACION")) {
-      redirect("/dashboard");
-    }
-    if (
-      accessFilter === "servicios_tecnicos" &&
-      !tipoServicio.includes("SERVICIOS TECNICOS") &&
-      !tipoServicio.includes("SERVICIO TECNICO")
-    ) {
-      redirect("/dashboard");
-    }
-  }
-
   const previewData = build_osi_preview_data(bundle);
 
   return (

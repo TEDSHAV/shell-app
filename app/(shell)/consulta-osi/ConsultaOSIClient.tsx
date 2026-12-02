@@ -8,7 +8,6 @@ import type {
   OSIListFilters,
   OSIListItem,
   OSIStatusOption,
-  OSIAccessFilter,
   OSIListFilterOptions,
   OsiNota,
 } from "@/types/osi";
@@ -95,7 +94,6 @@ export default function ConsultaOSIClient({
     { id: number; nombre_ciudad: string }[]
   >(initialFilterOptions?.cityOptions ?? []);
   const [statuses, setStatuses] = useState<OSIStatusOption[]>(initialFilterOptions?.statuses ?? []);
-  const [accessFilter, setAccessFilter] = useState<OSIAccessFilter>(initialFilterOptions?.accessFilter ?? "none");
   const [loadingFilters, setLoadingFilters] = useState(!initialFilterOptions);
 
   const [selectedOSI, setSelectedOSI] = useState<OSIListItem | null>(null);
@@ -271,7 +269,6 @@ export default function ConsultaOSIClient({
           setEjecutivos(options.ejecutivos);
           setCityOptions(options.cityOptions);
           setStatuses(options.statuses);
-          setAccessFilter(options.accessFilter);
           filtersLoadedRef.current = true;
         }
       } catch (error) {
@@ -294,7 +291,7 @@ export default function ConsultaOSIClient({
       cancelled = true;
     };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, currentPage, itemsPerPage, accessFilter, refreshTrigger]);
+  }, [filters, currentPage, itemsPerPage, refreshTrigger]);
 
   // --- Prefetch next page in the background (only when not on last page) ---
   useEffect(() => {
@@ -536,7 +533,6 @@ export default function ConsultaOSIClient({
           ejecutivos={ejecutivos}
           cityOptions={cityOptions}
           statuses={statuses}
-          accessFilter={accessFilter}
           loading={loadingFilters}
         />
 

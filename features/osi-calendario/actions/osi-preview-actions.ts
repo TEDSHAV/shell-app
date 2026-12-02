@@ -13,11 +13,5 @@ export async function getOSIPreviewData(osiId: number): Promise<Result> {
   if (access === "none") return { ok: false, error: "Sin acceso a OSIs" };
   if (!bundle) return { ok: false, error: "No se encontró la OSI" };
 
-  const tipo = String(bundle.view_row?.tipo_servicio ?? "").toUpperCase();
-  if (access === "capacitacion" && !tipo.includes("CAPACITACION")) return { ok: false, error: "Sin acceso a esta OSI" };
-  if (access === "servicios_tecnicos" && !tipo.includes("SERVICIOS TECNICOS") && !tipo.includes("SERVICIO TECNICO")) {
-    return { ok: false, error: "Sin acceso a esta OSI" };
-  }
-
   return { ok: true, data: build_osi_preview_data(bundle) };
 }

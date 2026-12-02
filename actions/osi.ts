@@ -200,17 +200,9 @@ export async function getOSIList(
       query = query.not("id_osi", "in", `(${(receivedOsiIds && receivedOsiIds.length > 0 ? receivedOsiIds : [-1]).join(",")})`);
     }
 
-    // Apply department-based tipo_servicio filter
-    if (accessFilter === "capacitacion") {
-      query = query.ilike("tipo_servicio", "%capacitacion%");
-    } else if (accessFilter === "servicios_tecnicos") {
-      query = query.or("tipo_servicio.ilike.%servicios tecnicos%,tipo_servicio.ilike.%servicio tecnico%");
-    }
-
-    // Apply user-selected tipo_servicio filter (only meaningful when the
-    // user has access to both types, i.e. accessFilter === "all"; for
-    // department-restricted users the access filter above already constrains
-    // the result set and this is a no-op refinement).
+    // Quien entra a Consulta de OSIs ve todas (capacitación y servicios
+    // técnicos). El departamento solo sigue decidiendo acciones puntuales
+    // (lista física, ocultar al cliente), no qué filas aparecen.
     if (filters.tipoServicio === "capacitacion") {
       query = query.ilike("tipo_servicio", "%capacitacion%");
     } else if (filters.tipoServicio === "servicios_tecnicos") {
@@ -479,22 +471,13 @@ const getOSIListFilterOptionsCached = unstable_cache(
 
     const supabase = await createAdminClient(target);
 
-    const tipoServicioOr = accessFilter === "servicios_tecnicos"
-      ? "tipo_servicio.ilike.%servicios tecnicos%,tipo_servicio.ilike.%servicio tecnico%"
-      : null;
-
     // Single view scan for companies, ejecutivos, and city IDs (was 3 separate
     // scans of the 8-join view — consolidating into 1 cuts ~66% of the time).
-    let viewQuery = supabase
+    // Same set for every department: the list is not split by tipo_servicio.
+    const viewQuery = supabase
       .from("v_osi_lista")
       .select("id_empresa, nombre_empresa, ejecutivo_negocios, id_ciudad_direccion_ejecucion_efectiva")
       .not("nro_osi", "like", "PEN-%");
-
-    if (accessFilter === "capacitacion") {
-      viewQuery = viewQuery.ilike("tipo_servicio", "%capacitacion%");
-    } else if (tipoServicioOr) {
-      viewQuery = viewQuery.or(tipoServicioOr);
-    }
 
     const [viewResult, statuses] = await Promise.all([
       viewQuery,
@@ -647,26 +630,6 @@ export async function getOSIPreviewBundle(
     const view_row = viewRowResult.data;
     if (viewRowResult.error || !view_row) {
       console.error("Error fetching OSI preview view:", viewRowResult.error);
-      return null;
-    }
-
-    const tipoServicio = String(
-      (view_row as Record<string, unknown>).tipo_servicio ?? "",
-    ).toUpperCase();
-    const clase_ecc_access = String(
-      (view_row as Record<string, unknown>).clase_ecc ?? "",
-    ).toLowerCase();
-    const looks_st =
-      clase_ecc_access === "consolidada" ||
-      tipoServicio.includes("SERVICIOS TECNICOS") ||
-      tipoServicio.includes("SERVICIO TECNICO") ||
-      tipoServicio.includes("TECNICO");
-    const looks_cap =
-      !looks_st && tipoServicio.includes("CAPACITACION");
-    if (accessFilter === "capacitacion" && !looks_cap) {
-      return null;
-    }
-    if (accessFilter === "servicios_tecnicos" && !looks_st) {
       return null;
     }
 
