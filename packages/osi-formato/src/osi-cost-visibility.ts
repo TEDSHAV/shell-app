@@ -14,6 +14,8 @@ export type OsiCostVisibilityConfigRow = {
 
 export type OsiCostVisibilityUserContext = {
   role: string | null;
+  /** App que renderiza la OSI. El rol suelto solo vale para las claves de esa app. */
+  app_slug?: string | null;
   role_slugs?: string[];
   app_roles?: Record<string, string>;
   usuario_id?: number | null;
@@ -50,15 +52,8 @@ function normalize_role_slug(value: string | null | undefined): string {
     .replace(/_+/g, "_");
 }
 
-function role_slug_matches(
-  allowed_role: string,
-  candidate_role: string,
-): boolean {
-  if (!allowed_role || !candidate_role) return false;
-  if (allowed_role === candidate_role) return true;
-  return (
-    candidate_role.includes(allowed_role) || allowed_role.includes(candidate_role)
-  );
+function roles_equal(allowed_role: string, candidate_role: string): boolean {
+  return allowed_role.length > 0 && allowed_role === candidate_role;
 }
 
 function parse_json_string_array(value: unknown): string[] {
@@ -122,25 +117,33 @@ function role_matches_allowed(
 ): boolean {
   if (allowed_role_slugs.length === 0) return false;
 
-  const flat_candidates = [ctx.role, ...(ctx.role_slugs ?? [])]
+  const current_app = normalize_role_slug(ctx.app_slug);
+  const current_role = normalize_role_slug(ctx.role);
+  const bare_candidates = [ctx.role, ...(ctx.role_slugs ?? [])]
     .map(normalize_role_slug)
     .filter((value) => value.length > 0);
 
   for (const raw_allowed of allowed_role_slugs) {
     const parsed = parse_app_role_key(raw_allowed);
-    const normalized_role = normalize_role_slug(parsed.role_slug);
+    const wanted = normalize_role_slug(parsed.role_slug);
+    if (!wanted) continue;
 
-    if (parsed.app_slug && ctx.app_roles) {
-      const app_role = normalize_role_slug(ctx.app_roles[parsed.app_slug]);
-      if (role_slug_matches(normalized_role, app_role)) {
+    if (parsed.app_slug) {
+      const from_map = ctx.app_roles
+        ? normalize_role_slug(ctx.app_roles[parsed.app_slug])
+        : "";
+      if (roles_equal(wanted, from_map)) return true;
+      if (
+        current_app === parsed.app_slug &&
+        roles_equal(wanted, current_role)
+      ) {
         return true;
       }
+      continue;
     }
 
-    for (const candidate of flat_candidates) {
-      if (role_slug_matches(normalized_role, candidate)) {
-        return true;
-      }
+    if (bare_candidates.some((candidate) => roles_equal(wanted, candidate))) {
+      return true;
     }
   }
 

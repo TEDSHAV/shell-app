@@ -104,23 +104,29 @@ async function getPreviewUserContext(supabase: any) {
   ]);
 
   let departamento_id: number | null = null;
+  let usuario_id: number | null = null;
   const user = userRes?.data?.user;
   if (user) {
     const { data: usuario } = await supabase
       .from("usuarios")
-      .select("departamento")
+      .select("id, departamento")
       .eq("id_auth", user.id)
       .maybeSingle();
-    departamento_id =
-      typeof usuario?.departamento === "number" ? usuario.departamento : null;
+    const id = Number(usuario?.id ?? 0);
+    usuario_id = Number.isFinite(id) && id > 0 ? id : null;
+    const dept = Number(usuario?.departamento ?? 0);
+    departamento_id = Number.isFinite(dept) && dept > 0 ? dept : null;
   }
 
-  const role_slugs = Object.values(appRoles || {}).filter(Boolean) as string[];
-  const permission_slugs = Object.values(permsByApp || {}).flat() as string[];
+  const perms = permsByApp || {};
+  const permission_slugs = [
+    ...(perms.sgestion ?? []),
+    ...(perms.scapacitacion ?? []),
+  ];
 
   return {
     appRoles: appRoles || {},
-    role_slugs,
+    usuario_id,
     departamento_id,
     permission_slugs,
   };
@@ -714,8 +720,9 @@ export async function getOSIPreviewBundle(
     const visibility_config =
       visibility_by_formato.get(visibility_formato) ?? null;
     const visibility_ctx = {
-      role: userCtx.appRoles.sgestion ?? userCtx.appRoles.scapacitacion ?? null,
-      role_slugs: userCtx.role_slugs,
+      role: null,
+      app_roles: userCtx.appRoles,
+      usuario_id: userCtx.usuario_id,
       departamento_id: userCtx.departamento_id,
       permission_slugs: userCtx.permission_slugs,
     };
@@ -759,7 +766,7 @@ export async function getOSIPreviewBundle(
       public_cost_mask,
       can_reveal_st_monetary,
       st_monetary_public_view: can_reveal_st_monetary ? st_default_hide : true,
-      can_see_private_costs: is_cap ? can_reveal_costs : true,
+      can_see_private_costs: is_cap ? can_reveal_costs : can_reveal_st_monetary,
       cap_cierre_certificados_step_completed,
       osi_sesiones: (osi_sesiones_rows ?? []) as Array<Record<string, unknown>>,
     };
