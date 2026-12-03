@@ -34,8 +34,8 @@ export function MesObjetivosRail({
   }
 
   return (
-    <aside className="w-full shrink-0 space-y-2 lg:w-[300px]">
-      <div className="flex items-center justify-between px-1">
+    <aside className="flex max-h-[42%] min-h-0 w-full shrink-0 flex-col lg:h-full lg:max-h-none lg:w-[300px]">
+      <div className="flex shrink-0 items-center justify-between px-1 pb-2">
         <p className="text-xs font-semibold uppercase tracking-wide text-slate-400">
           Objetivos del mes
         </p>
@@ -48,6 +48,7 @@ export function MesObjetivosRail({
           <PanelLeftClose className="h-4 w-4" />
         </button>
       </div>
+      <div className="min-h-0 flex-1 space-y-2 overflow-y-auto pr-1">
       {objetivos.map((item, index) => {
         const visible = index >= start && index < start + size;
         return (
@@ -94,6 +95,7 @@ export function MesObjetivosRail({
           </article>
         );
       })}
+      </div>
     </aside>
   );
 }

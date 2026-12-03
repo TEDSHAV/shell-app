@@ -6,7 +6,7 @@ export const ESTATUS_NO_EJECUTADO = 39;
 export const ESTATUS_REAGENDADO = 46;
 
 /**
- * Estado de una sesión. Manda la fecha ejecutada; luego el último estatus del historial;
+ * Estado de una sesión. Si se reabrió para reagendar, manda esa reagenda;
  * "no ejecutada" (no_se_dio: marcada, sin decidir aún) gana sobre lo demás; una reagenda sin fecha queda "sin_fecha";
  * lo que ya pasó sin registrar, "por_registrar".
  */
@@ -14,13 +14,14 @@ export function estado_sesion(s: Pick<SesionCalendario,
   "fecha_ejecutada" | "id_estatus_sesion" | "fecha_reagendada" | "reagenda_count" | "fecha_efectiva"> & { no_se_dio?: boolean },
   hoy: string,
 ): EstadoSesion {
-  if (s.fecha_ejecutada || s.id_estatus_sesion === ESTATUS_EJECUTADO) return "ejecutada";
   if (s.id_estatus_sesion === ESTATUS_NO_EJECUTADO) return "cancelada";
   if (s.no_se_dio) return "no_se_dio";
-  if (s.id_estatus_sesion === ESTATUS_REAGENDADO || s.reagenda_count > 0) {
+  // Reabierta para reagendar: la fecha ejecutada anterior ya no manda.
+  if (s.id_estatus_sesion === ESTATUS_REAGENDADO || (s.reagenda_count > 0 && s.id_estatus_sesion !== ESTATUS_EJECUTADO && !s.fecha_ejecutada)) {
     if (!s.fecha_reagendada) return "sin_fecha";
     return s.fecha_reagendada < hoy ? "por_registrar" : "reagendada";
   }
+  if (s.fecha_ejecutada || s.id_estatus_sesion === ESTATUS_EJECUTADO) return "ejecutada";
   return s.fecha_efectiva < hoy ? "por_registrar" : "programada";
 }
 

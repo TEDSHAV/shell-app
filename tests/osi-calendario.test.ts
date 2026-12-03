@@ -56,6 +56,17 @@ describe("estado-sesion", () => {
     }, "2026-12-03"), "2026-11-12");
   });
 
+  it("reabierta sin fecha nueva no sigue ejecutada", () => {
+    assert.equal(estado_sesion({
+      ...base,
+      fecha_ejecutada: "2026-12-02",
+      id_estatus_sesion: 46,
+      reagenda_count: 2,
+      fecha_reagendada: null,
+      fecha_efectiva: "2026-12-02",
+    }, "2026-12-03"), "sin_fecha");
+  });
+
   it("reagenda con y sin fecha", () => {
     assert.equal(estado_sesion({ ...base, id_estatus_sesion: 46, reagenda_count: 1 }, hoy), "sin_fecha");
     assert.equal(estado_sesion({ ...base, id_estatus_sesion: 46, reagenda_count: 2, fecha_reagendada: "2026-11-20" }, hoy), "reagendada");

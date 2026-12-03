@@ -48,7 +48,7 @@ export function MesKanban({
   const show_nav = plus != null && total > page_size;
 
   return (
-    <div className="min-w-0 flex-1 space-y-3">
+    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
       {show_nav ? (
         <div className="flex items-center justify-end gap-2">
           <button
@@ -75,7 +75,7 @@ export function MesKanban({
         </div>
       ) : null}
       <div
-        className="grid items-start gap-3"
+        className="grid min-h-0 flex-1 items-stretch gap-3"
         style={{
           gridTemplateColumns: [
             columns.length > 0 ? `repeat(${columns.length}, minmax(0, 1fr))` : null,
@@ -108,7 +108,6 @@ export function MesKanban({
             column={plus}
             can_write={can_write}
             show_objetivo={false}
-            sticky
             on_open={on_open}
             on_add={on_add ? () => on_add(null) : undefined}
             on_unlink={on_unlink}
@@ -123,7 +122,6 @@ function Column({
   column,
   can_write,
   show_objetivo,
-  sticky = false,
   on_open,
   on_add,
   on_link,
@@ -132,7 +130,6 @@ function Column({
   column: MesColumna;
   can_write: boolean;
   show_objetivo: boolean;
-  sticky?: boolean;
   on_open: (tarea: PlanTarea) => void;
   on_add?: () => void;
   on_link?: () => void;
@@ -141,12 +138,11 @@ function Column({
   return (
     <section
       className={cn(
-        "flex min-w-0 flex-col rounded-2xl border p-2",
+        "flex h-full min-h-0 min-w-0 flex-col rounded-2xl border p-2",
         TONE[column.tone],
-        sticky && "lg:sticky lg:top-24",
       )}
     >
-      <header className="flex items-start gap-2 px-1.5 py-1.5">
+      <header className="flex shrink-0 items-start gap-2 px-1.5 py-1.5">
         {column.numero != null ? (
           <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold text-violet-800 ring-1 ring-violet-100">
             {column.numero}
@@ -172,7 +168,7 @@ function Column({
           </button>
         ) : null}
       </header>
-      <div className="flex flex-col gap-2 px-0.5 pb-1">
+      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-0.5 pb-1">
         {column.tareas.length === 0 ? (
           <p className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-3 py-6 text-center text-xs text-slate-400">
             Sin tareas

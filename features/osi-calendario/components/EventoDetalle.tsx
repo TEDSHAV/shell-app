@@ -204,7 +204,7 @@ export default function EventoDetalle({ evento, mes, hoy, permisos, pasoInicial 
                       </div>
                     </li>
                   ))}
-                {evento.fecha_ejecutada ? <Linea titulo="Ejecutada" fecha={evento.fecha_ejecutada} hora={evento.hora_ejecutada} punto="bg-emerald-500" /> : null}
+                {evento.fecha_ejecutada && evento.estado === "ejecutada" ? <Linea titulo="Ejecutada" fecha={evento.fecha_ejecutada} hora={evento.hora_ejecutada} punto="bg-emerald-500" /> : null}
                 {evento.estado === "cancelada" ? (
                   <li className="flex items-start gap-3">
                     <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rose-500" />

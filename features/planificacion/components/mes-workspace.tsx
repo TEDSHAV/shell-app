@@ -4,11 +4,11 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, LayoutList, Plus, SquareKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { MesAssigneeFilter } from "./mes-assignee-filter";
 import { MesCalendario } from "./mes-calendario";
 import { MesKanban } from "./mes-kanban";
 import { MesLista } from "./mes-lista";
 import { MesObjetivosRail } from "./mes-objetivos-rail";
+import { useMesFiltro } from "./mes-filtro";
 import { PlanMesBadge } from "./plan-mes-badge";
 import { TareaFormDialog } from "./tarea-form-dialog";
 import { VincularTareaDialog } from "./vincular-tarea-dialog";
@@ -16,6 +16,8 @@ import {
   columna_plus,
   columnas_estado,
   columnas_objetivo,
+  filtrar_tareas,
+  objetivos_de_personas,
   personas_del_mes,
 } from "../lib/mes-board";
 import { objetivo_numero } from "../lib/objetivo-orden";
@@ -44,7 +46,7 @@ export function MesWorkspace({
   const [panel, set_panel] = useState(true);
   const [page_size, set_page_size] = useState(3);
   const [start_state, set_start] = useState(0);
-  const [assignees, set_assignees] = useState<number[]>([]);
+  const { selected: assignees, set_people } = useMesFiltro();
   const [nueva, set_nueva] = useState<Nueva | null>(null);
   const [link_for, set_link_for] = useState<number | null>(null);
   const [editing, set_editing] = useState<PlanTarea | null>(() =>
@@ -63,7 +65,19 @@ export function MesWorkspace({
     () => personas_del_mes(objetivos, sueltas),
     [objetivos, sueltas],
   );
-  const max_start = Math.max(0, objetivos.length - page_size);
+  useEffect(() => {
+    set_people(people);
+    return () => set_people([]);
+  }, [people, set_people]);
+  const objetivos_visibles = useMemo(
+    () => objetivos_de_personas(objetivos, assignees),
+    [objetivos, assignees],
+  );
+  const sueltas_visibles = useMemo(
+    () => filtrar_tareas(sueltas, assignees),
+    [sueltas, assignees],
+  );
+  const max_start = Math.max(0, objetivos_visibles.length - page_size);
   const start = Math.min(start_state, max_start);
   const all_modulos = useMemo(() => modulos_of(plan_apps), [plan_apps]);
   const choices = useMemo(
@@ -88,8 +102,8 @@ export function MesWorkspace({
   }
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
+    <div className="flex h-full min-h-0 flex-col gap-3">
+      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2">
           <h1 className="text-xl font-semibold tracking-tight text-slate-900">
             Trabajo del mes
@@ -101,11 +115,6 @@ export function MesWorkspace({
           {vista === "kanban" ? (
             <LensSwitch value={lens} on_change={set_lens} />
           ) : null}
-          <MesAssigneeFilter
-            people={people}
-            selected={assignees}
-            on_change={set_assignees}
-          />
           {can_write ? (
             <Button
               type="button"
@@ -124,21 +133,26 @@ export function MesWorkspace({
           Gerencia aún no emitió el plan de este mes.
         </p>
       ) : (
-        <div className={cn("flex flex-col gap-4", panel && "lg:flex-row")}>
+        <div className={cn("flex min-h-0 flex-1 flex-col gap-4", panel && "lg:flex-row")}>
           <MesObjetivosRail
-            objetivos={objetivos}
+            objetivos={objetivos_visibles}
             start={lens === "objetivo" && vista === "kanban" ? start : -1}
             size={page_size}
             open={panel}
             on_toggle={() => set_panel((value) => !value)}
             on_focus={focus_objetivo}
           />
-          <div className="min-w-0 flex-1">
+          <div
+            className={cn(
+              "flex min-h-0 min-w-0 flex-1 flex-col",
+              vista === "kanban" ? "overflow-hidden" : "overflow-y-auto",
+            )}
+          >
             {vista === "lista" ? (
               <MesLista
-                objetivos={objetivos}
-                sueltas={sueltas}
-                assignee_ids={assignees}
+                objetivos={objetivos_visibles}
+                sueltas={sueltas_visibles}
+                assignee_ids={[]}
                 can_write={can_write}
                 on_open={set_editing}
                 on_unlink={(tarea) => {
@@ -148,14 +162,14 @@ export function MesWorkspace({
             ) : vista === "calendario" ? (
               <MesCalendario
                 mes={mes}
-                objetivos={objetivos}
-                sueltas={sueltas}
-                assignee_ids={assignees}
+                objetivos={objetivos_visibles}
+                sueltas={sueltas_visibles}
+                assignee_ids={[]}
                 on_open={set_editing}
               />
             ) : lens === "estado" ? (
               <MesKanban
-                columns={columnas_estado(objetivos, sueltas, assignees)}
+                columns={columnas_estado(objetivos_visibles, sueltas_visibles, [])}
                 plus={null}
                 start={0}
                 total={3}
@@ -171,10 +185,10 @@ export function MesWorkspace({
               />
             ) : (
               <MesKanban
-                columns={columnas_objetivo(objetivos, assignees, start, page_size)}
-                plus={columna_plus(sueltas, assignees)}
+                columns={columnas_objetivo(objetivos_visibles, [], start, page_size)}
+                plus={columna_plus(sueltas_visibles, [])}
                 start={start}
-                total={objetivos.length}
+                total={objetivos_visibles.length}
                 page_size={page_size}
                 can_write={can_write}
                 show_objetivo={false}

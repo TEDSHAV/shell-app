@@ -13,11 +13,24 @@ export function personas_del_mes(
   objetivos: PlanObjetivoCover[],
   sueltas: PlanTarea[],
 ): PlanParticipante[] {
-  return unique_people(
-    [...objetivos.flatMap((item) => item.tareas), ...sueltas].flatMap(
-      people_on_tarea,
-    ),
-  ).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+  return unique_people([
+    ...objetivos.flatMap((item) => item.responsables),
+    ...objetivos.flatMap((item) => item.tareas).flatMap(people_on_tarea),
+    ...sueltas.flatMap(people_on_tarea),
+  ]).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+export function objetivos_de_personas(
+  objetivos: PlanObjetivoCover[],
+  ids: number[],
+): PlanObjetivoCover[] {
+  if (ids.length === 0) return objetivos;
+  const personas = new Set(ids.filter((id) => id > 0));
+  const sin_asignar = ids.includes(0);
+  return objetivos.filter((item) => {
+    if (item.responsables.length === 0) return sin_asignar;
+    return item.responsables.some((person) => personas.has(person.usuario_id));
+  });
 }
 
 export function filtrar_tareas(tareas: PlanTarea[], ids: number[]): PlanTarea[] {

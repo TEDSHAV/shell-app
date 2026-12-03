@@ -4,6 +4,7 @@ import { BarChart2, Columns3, Target, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
+import { MesFiltroChips } from "./mes-filtro";
 import { PlanMonthPicker } from "./plan-month-picker";
 import {
   PLAN_MES_COOKIE,
@@ -59,6 +60,11 @@ export function ObjetivosPeriodoBar({ show_bandeja }: { show_bandeja: boolean })
         </nav>
         <PlanMonthPicker mes={mes} />
       </div>
+      {pathname === "/ted/planificacion/mes" ? (
+        <div className="mt-2">
+          <MesFiltroChips />
+        </div>
+      ) : null}
     </div>
   );
 }

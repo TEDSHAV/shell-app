@@ -39,7 +39,7 @@ export default async function TedMesPage({
   });
 
   return (
-    <div className="px-6 pb-6 pt-2">
+    <div className="flex h-full min-h-0 flex-col px-6 pb-4 pt-2">
       {loaded.ok ? (
         <MesWorkspace
           data={loaded.data}

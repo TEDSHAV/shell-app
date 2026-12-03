@@ -58,8 +58,7 @@ export async function getCalendarioMes(mes_param?: string | null): Promise<Resul
         .from("v_osi_sesion_calendario")
         .select(columnas)
         .eq("id_estatus_sesion", ESTATUS_REAGENDADO)
-        .is("fecha_reagendada", null)
-        .is("fecha_ejecutada", null),
+        .is("fecha_reagendada", null),
     ]);
 
   let [mes_res, pendientes_res] = await leer(SESION_COLUMNS);
@@ -113,6 +112,7 @@ export async function getCalendarioMes(mes_param?: string | null): Promise<Resul
   if (avance_res.error) console.error("Error leyendo el avance de las OSI:", avance_res.error);
   const ejecutadas_por_osi = new Map<number, number>();
   for (const row of avance_res.data ?? []) {
+    if (row.id_estatus_sesion === ESTATUS_REAGENDADO) continue;
     if (!row.fecha_ejecutada && row.id_estatus_sesion !== ESTATUS_EJECUTADO) continue;
     ejecutadas_por_osi.set(row.id_osi, (ejecutadas_por_osi.get(row.id_osi) ?? 0) + 1);
   }

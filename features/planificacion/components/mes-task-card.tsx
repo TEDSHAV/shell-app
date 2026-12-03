@@ -1,31 +1,30 @@
 "use client";
 
-import { PlanAssigneeStack } from "./plan-assignee-chip";
-import { OrigenBadge } from "./origen-badge";
 import { etiqueta_fecha } from "../lib/mes-board";
 import { people_on_tarea } from "../lib/people";
 import { kanban_column_of_tarea } from "../lib/plan-kanban";
+import { AVATAR_COLORS } from "../lib/display";
 import type { PlanTarea } from "../lib/types";
 import { cn } from "@/lib/utils";
 
-const ESTADO: Record<
-  string,
-  { punto: string; titulo: string; etiqueta: string }
-> = {
+const ESTADO: Record<string, { punto: string; titulo: string; etiqueta: string; pill: string }> = {
   todo: {
     punto: "bg-slate-300",
     titulo: "text-slate-900",
     etiqueta: "Planificado",
+    pill: "bg-slate-100 text-slate-600",
   },
   progress: {
     punto: "bg-amber-400",
     titulo: "text-slate-900",
     etiqueta: "En proceso",
+    pill: "bg-amber-50 text-amber-800",
   },
   done: {
     punto: "bg-emerald-500",
     titulo: "text-slate-400 line-through",
     etiqueta: "Completado",
+    pill: "bg-emerald-50 text-emerald-800",
   },
 };
 
@@ -42,46 +41,64 @@ export function MesTaskCard({
 }) {
   const estado = ESTADO[kanban_column_of_tarea(tarea)] ?? ESTADO.todo;
   const people = people_on_tarea(tarea);
+  const resumen = resumen_tarea(tarea.descripcion);
 
   return (
-    <article className="rounded-xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
-      <button type="button" onClick={on_open} className="w-full p-3 text-left">
-        <div className="flex items-start gap-2">
-          <span className={cn("mt-1.5 h-2 w-2 shrink-0 rounded-full", estado.punto)} />
-          <span className="min-w-0 flex-1">
-            {show_objetivo && tarea.objetivo_titulo ? (
-              <span className="mb-0.5 block truncate text-[11px] font-semibold text-violet-700">
-                {tarea.objetivo_titulo}
-              </span>
-            ) : null}
-            <span className={cn("block text-sm font-semibold leading-snug", estado.titulo)}>
-              {tarea.titulo}
-            </span>
+    <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
+      <button type="button" onClick={on_open} className="flex w-full flex-col gap-2.5 p-3.5 text-left">
+        <span className="flex flex-wrap items-center gap-1.5">
+          <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold", estado.pill)}>
+            <span className={cn("h-1.5 w-1.5 rounded-full", estado.punto)} />
+            {estado.etiqueta}
           </span>
-        </div>
-        <span className="mt-2 flex items-center justify-between gap-2 pl-4">
-          <span className="flex min-w-0 items-center gap-1.5">
-            <OrigenBadge origen={tarea.origen} />
-            <span className="truncate text-[11px] text-slate-400">
-              {etiqueta_fecha(tarea)}
-            </span>
-          </span>
-          {people.length > 0 ? (
-            <PlanAssigneeStack people={people} max={3} />
-          ) : (
-            <span className="text-[11px] text-slate-300">Sin asignar</span>
-          )}
+          <span className="text-xs text-slate-400">{etiqueta_fecha(tarea)}</span>
         </span>
+        {show_objetivo && tarea.objetivo_titulo ? (
+          <span className="text-xs font-semibold text-violet-700">{tarea.objetivo_titulo}</span>
+        ) : null}
+        <span className={cn("text-[15px] font-semibold leading-snug", estado.titulo)}>
+          {tarea.titulo}
+        </span>
+        {resumen ? (
+          <span className="line-clamp-3 text-xs leading-relaxed text-slate-500">{resumen}</span>
+        ) : null}
+        {people.length > 0 ? (
+          <span className="flex flex-col gap-1">
+            {people.map((person) => (
+              <span key={person.usuario_id} className="inline-flex items-center gap-1.5">
+                <span
+                  className={cn(
+                    "flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[10px] font-bold text-white",
+                    AVATAR_COLORS[person.usuario_id % AVATAR_COLORS.length],
+                  )}
+                >
+                  {person.initials}
+                </span>
+                <span className="text-xs font-medium text-slate-700">{person.nombre}</span>
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="text-xs text-slate-400">Sin asignar</span>
+        )}
       </button>
       {on_unlink ? (
         <button
           type="button"
           onClick={on_unlink}
-          className="px-3 pb-2 text-[11px] font-semibold text-slate-400 hover:text-violet-700"
+          className="px-3.5 pb-3 text-xs font-semibold text-slate-400 hover:text-violet-700"
         >
           Pasar a Plus
         </button>
       ) : null}
     </article>
   );
+}
+
+function resumen_tarea(descripcion: string | null): string {
+  if (!descripcion) return "";
+  return descripcion
+    .replace(/^\s*[-*]\s+\[[ xX]\]\s+/gm, "")
+    .replace(/\s+/g, " ")
+    .trim();
 }
