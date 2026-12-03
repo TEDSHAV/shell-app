@@ -1422,6 +1422,8 @@ export async function updateSessionStatus(
       userId = usuario?.id ?? null;
     }
 
+    // El 46 (Re-agendado) no guarda aquí el conteo ni la fila de reagenda.
+    // Lo completa trg_historial_reagenda_desde_estatus, el mismo registro que usa el calendario.
     const { error: insertError } = await supabase
       .from("historial_cambios_estado")
       .insert({
