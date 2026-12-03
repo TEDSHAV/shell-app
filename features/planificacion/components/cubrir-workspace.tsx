@@ -10,6 +10,7 @@ import { PlanAssigneeStack } from "./plan-assignee-chip";
 import { TareaFormDialog } from "./tarea-form-dialog";
 import { VincularTareaDialog } from "./vincular-tarea-dialog";
 import { PlanMesBadge } from "./plan-mes-badge";
+import { ObjetivoDescripcion } from "./objetivo-descripcion";
 import { ObjetivoParaMiToggle } from "./objetivo-para-mi-toggle";
 import { people_on_tarea } from "../lib/people";
 import { tarea_avance } from "../lib/task-progress";
@@ -155,6 +156,11 @@ export function CubrirWorkspace({
                       ? ` · Lo registró ${objetivo.creado_por.nombre}`
                       : ""}
                   </p>
+                  {objetivo.descripcion ? (
+                    <div className="mt-3 rounded-xl bg-slate-50 px-3 py-2">
+                      <ObjetivoDescripcion text={objetivo.descripcion} />
+                    </div>
+                  ) : null}
                 </div>
                 {can_write ? (
                   <div className="flex shrink-0 flex-col items-stretch gap-2 sm:items-end">

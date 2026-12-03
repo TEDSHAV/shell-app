@@ -22,7 +22,7 @@ export default async function TedPlanificacionLayout({
       ? "Volver a objetivos"
       : "Volver al inicio";
   return (
-    <div className="flex h-dvh min-h-0 w-full flex-col overflow-hidden bg-[#f4f5f7]">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#f4f5f7]">
       <div className="px-6 pt-5">
         <Link
           href={back_href}

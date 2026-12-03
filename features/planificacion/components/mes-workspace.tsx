@@ -27,7 +27,8 @@ import { cn } from "@/lib/utils";
 
 type Vista = "kanban" | "lista" | "calendario";
 type Lens = "objetivo" | "estado";
-type Nueva = { objetivo_id: number | null; locked: boolean };
+type Nueva = { objetivo_id: number | null; locked: boolean; defer: boolean };
+type Colgar = { id: number; titulo: string };
 
 export function MesWorkspace({
   data,
@@ -48,6 +49,7 @@ export function MesWorkspace({
   const [start_state, set_start] = useState(0);
   const { selected: assignees, set_people } = useMesFiltro();
   const [nueva, set_nueva] = useState<Nueva | null>(null);
+  const [colgar, set_colgar] = useState<Colgar | null>(null);
   const [link_for, set_link_for] = useState<number | null>(null);
   const [editing, set_editing] = useState<PlanTarea | null>(() =>
     find_tarea(objetivos, sueltas, open_tarea_id),
@@ -77,6 +79,23 @@ export function MesWorkspace({
     () => filtrar_tareas(sueltas, assignees),
     [sueltas, assignees],
   );
+  const objetivos_board = useMemo(
+    () =>
+      colgar
+        ? objetivos_visibles.map((item) => ({
+            ...item,
+            tareas: item.tareas.filter((tarea) => tarea.id !== colgar.id),
+          }))
+        : objetivos_visibles,
+    [colgar, objetivos_visibles],
+  );
+  const sueltas_board = useMemo(
+    () =>
+      colgar
+        ? sueltas_visibles.filter((tarea) => tarea.id !== colgar.id)
+        : sueltas_visibles,
+    [colgar, sueltas_visibles],
+  );
   const max_start = Math.max(0, objetivos_visibles.length - page_size);
   const start = Math.min(start_state, max_start);
   const all_modulos = useMemo(() => modulos_of(plan_apps), [plan_apps]);
@@ -93,6 +112,17 @@ export function MesWorkspace({
 
   function refresh() {
     router.refresh();
+  }
+
+  function mover_tarea(tarea_id: number, objetivo_id: number | null) {
+    void vincular_tarea_objetivo(tarea_id, objetivo_id).then(refresh);
+  }
+
+  function colocar_tarea(objetivo_id: number | null) {
+    if (!colgar) return;
+    const tarea_id = colgar.id;
+    set_colgar(null);
+    void vincular_tarea_objetivo(tarea_id, objetivo_id).then(refresh);
   }
 
   function focus_objetivo(index: number) {
@@ -131,7 +161,9 @@ export function MesWorkspace({
             <Button
               type="button"
               className="h-9 rounded-xl bg-slate-900 text-white hover:bg-slate-800"
-              onClick={() => set_nueva({ objetivo_id: null, locked: false })}
+              onClick={() =>
+                set_nueva({ objetivo_id: null, locked: false, defer: true })
+              }
             >
               <Plus className="mr-1 h-3.5 w-3.5" />
               Nueva tarea
@@ -186,7 +218,7 @@ export function MesWorkspace({
               />
             ) : lens === "estado" ? (
               <MesKanban
-                columns={columnas_estado(objetivos_visibles, sueltas_visibles, [])}
+                columns={columnas_estado(objetivos_board, sueltas_board, [])}
                 plus={null}
                 start={0}
                 total={3}
@@ -202,8 +234,8 @@ export function MesWorkspace({
               />
             ) : (
               <MesKanban
-                columns={columnas_objetivo(objetivos_visibles, [], start, page_size)}
-                plus={columna_plus(sueltas_visibles, [])}
+                columns={columnas_objetivo(objetivos_board, [], start, page_size)}
+                plus={columna_plus(sueltas_board, [])}
                 start={start}
                 total={objetivos_visibles.length}
                 page_size={page_size}
@@ -212,7 +244,12 @@ export function MesWorkspace({
                 on_prev={() => set_start(Math.max(0, start - 1))}
                 on_next={() => set_start(Math.min(max_start, start + 1))}
                 on_open={set_editing}
-                on_add={(objetivo_id) => set_nueva({ objetivo_id, locked: true })}
+                on_add={(objetivo_id) =>
+                  set_nueva({ objetivo_id, locked: true, defer: false })
+                }
+                colgar={colgar}
+                on_colgar={colocar_tarea}
+                on_move={mover_tarea}
                 on_link={set_link_for}
                 on_unlink={(tarea) => {
                   void vincular_tarea_objetivo(tarea.id, null).then(refresh);
@@ -235,11 +272,17 @@ export function MesWorkspace({
           }
           preset_modulo_id={null}
           preset_objetivo_id={nueva.objetivo_id}
-          objetivo_choices={choices}
+          objetivo_choices={nueva.defer ? [] : choices}
           objetivo_locked={nueva.locked}
+          defer_objetivo={nueva.defer}
           tarea={null}
           usuarios={usuarios}
           onClose={() => set_nueva(null)}
+          onCreated={(tarea) => {
+            set_colgar(tarea);
+            set_vista("kanban");
+            set_lens("objetivo");
+          }}
           onSaved={() => {
             set_nueva(null);
             refresh();

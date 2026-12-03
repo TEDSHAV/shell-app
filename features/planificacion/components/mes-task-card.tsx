@@ -1,8 +1,9 @@
 "use client";
 
+import { useRef } from "react";
 import { etiqueta_fecha } from "../lib/mes-board";
 import { people_on_tarea } from "../lib/people";
-import { kanban_column_of_tarea } from "../lib/plan-kanban";
+import { kanban_column_of_tarea, PLAN_TAREA_DRAG_MIME } from "../lib/plan-kanban";
 import { AVATAR_COLORS } from "../lib/display";
 import type { PlanTarea } from "../lib/types";
 import { cn } from "@/lib/utils";
@@ -31,21 +32,58 @@ const ESTADO: Record<string, { punto: string; titulo: string; etiqueta: string; 
 export function MesTaskCard({
   tarea,
   show_objetivo = false,
+  dragging = false,
   on_open,
   on_unlink,
+  on_drag_start,
+  on_drag_end,
 }: {
   tarea: PlanTarea;
   show_objetivo?: boolean;
+  dragging?: boolean;
   on_open: () => void;
   on_unlink?: () => void;
+  on_drag_start?: () => void;
+  on_drag_end?: () => void;
 }) {
   const estado = ESTADO[kanban_column_of_tarea(tarea)] ?? ESTADO.todo;
   const people = people_on_tarea(tarea);
   const resumen = resumen_tarea(tarea.descripcion);
+  const moved = useRef(false);
 
   return (
-    <article className="rounded-2xl border border-slate-200 bg-white shadow-sm">
-      <button type="button" onClick={on_open} className="flex w-full flex-col gap-2.5 p-3.5 text-left">
+    <article
+      draggable={Boolean(on_drag_start)}
+      onDragStart={(event) => {
+        if (!on_drag_start) return;
+        moved.current = false;
+        event.dataTransfer.setData(PLAN_TAREA_DRAG_MIME, String(tarea.id));
+        event.dataTransfer.effectAllowed = "move";
+        on_drag_start();
+      }}
+      onDrag={(event) => {
+        if (event.clientX !== 0 || event.clientY !== 0) moved.current = true;
+      }}
+      onDragEnd={() => {
+        on_drag_end?.();
+        window.setTimeout(() => {
+          moved.current = false;
+        }, 0);
+      }}
+      className={cn(
+        "rounded-2xl border border-slate-200 bg-white shadow-sm",
+        on_drag_start && "cursor-grab active:cursor-grabbing",
+        dragging && "opacity-40",
+      )}
+    >
+      <button
+        type="button"
+        onClick={() => {
+          if (moved.current) return;
+          on_open();
+        }}
+        className="flex w-full flex-col gap-2.5 p-3.5 text-left"
+      >
         <span className="flex flex-wrap items-center gap-1.5">
           <span className={cn("inline-flex items-center gap-1.5 rounded-full px-2 py-0.5 text-[11px] font-semibold", estado.pill)}>
             <span className={cn("h-1.5 w-1.5 rounded-full", estado.punto)} />

@@ -60,12 +60,14 @@ export function TareaFormDialog({
   preset_ticket_id = null,
   objetivo_choices = [],
   objetivo_locked = false,
+  defer_objetivo = false,
   start_editing = false,
   tarea,
   usuarios,
   view_only = false,
   onClose,
   onSaved,
+  onCreated,
 }: {
   open: boolean;
   apps: PlanApp[];
@@ -80,12 +82,14 @@ export function TareaFormDialog({
   preset_ticket_id?: number | null;
   objetivo_choices?: Array<{ id: number | null; label: string }>;
   objetivo_locked?: boolean;
+  defer_objetivo?: boolean;
   start_editing?: boolean;
   tarea: PlanTarea | null;
   usuarios: PlanUsuarioOption[];
   view_only?: boolean;
   onClose: () => void;
   onSaved: () => void;
+  onCreated?: (tarea: { id: number; titulo: string }) => void;
 }) {
   const [mode, set_mode] = useState<"ver" | "editar" | "completar">(
     tarea && !start_editing ? "ver" : "editar",
@@ -200,7 +204,7 @@ export function TareaFormDialog({
       asignado_ids,
       sync_avance_checklist: sync_avance,
       checklist: tarea?.checklist ?? [],
-      objetivo_id,
+      objetivo_id: defer_objetivo ? null : objetivo_id,
       ticket_id: tarea ? null : preset_ticket_id,
     });
     set_saving(false);
@@ -208,6 +212,7 @@ export function TareaFormDialog({
       set_error(result.error);
       return;
     }
+    if (!tarea && defer_objetivo) onCreated?.({ id: result.id, titulo });
     onSaved();
     onClose();
   }
@@ -367,7 +372,12 @@ export function TareaFormDialog({
         </PlanSection>
       ) : (
         <>
-          {objetivo_choices.length > 0 ? (
+          {defer_objetivo ? (
+            <p className="mb-4 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
+              Al guardarla, la arrastras al objetivo donde va a colgar. Si no
+              cuelga de ninguno, suéltala en Plus.
+            </p>
+          ) : objetivo_choices.length > 0 ? (
             <div className="mb-4">
               {objetivo_locked ? (
                 <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">
