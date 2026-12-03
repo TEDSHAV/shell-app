@@ -1,5 +1,6 @@
 import { people_on_tarea, unique_people } from "./people";
 import { PLAN_KANBAN_COLUMNS, kanban_column_of_tarea } from "./plan-kanban";
+import { is_tarea_done } from "./task-progress";
 import type { PlanObjetivoCover, PlanParticipante, PlanTarea } from "./types";
 
 export function tarea_de_asignado(tarea: PlanTarea, ids: number[]): boolean {
@@ -42,6 +43,7 @@ export type MesColumna = {
   title: string;
   numero: number | null;
   tone: "objetivo" | "plus" | "todo" | "progress" | "done";
+  cumplido: boolean;
   objetivo_id: number | null;
   tareas: PlanTarea[];
 };
@@ -57,6 +59,7 @@ export function columnas_objetivo(
     title: item.titulo,
     numero: item.orden,
     tone: "objetivo",
+    cumplido: item.avance >= 100,
     objetivo_id: item.id,
     tareas: filtrar_tareas(item.tareas, ids),
   }));
@@ -68,6 +71,7 @@ export function columna_plus(sueltas: PlanTarea[], ids: number[]): MesColumna {
     title: "Plus",
     numero: null,
     tone: "plus",
+    cumplido: false,
     objetivo_id: null,
     tareas: filtrar_tareas(sueltas, ids),
   };
@@ -87,9 +91,30 @@ export function columnas_estado(
     title: column.label,
     numero: null,
     tone: column.id,
+    cumplido: false,
     objetivo_id: null,
     tareas: all.filter((tarea) => kanban_column_of_tarea(tarea) === column.id),
   }));
+}
+
+function clave_fecha(tarea: PlanTarea): string {
+  return (tarea.fecha_fin || tarea.fecha_inicio || "9999-99-99").slice(0, 10);
+}
+
+export function partir_carril(tareas: PlanTarea[]): {
+  pendientes: PlanTarea[];
+  hechas: PlanTarea[];
+} {
+  const pendientes: PlanTarea[] = [];
+  const hechas: PlanTarea[] = [];
+  for (const tarea of tareas) {
+    (is_tarea_done(tarea) ? hechas : pendientes).push(tarea);
+  }
+  const por_fecha = (a: PlanTarea, b: PlanTarea) =>
+    clave_fecha(a).localeCompare(clave_fecha(b));
+  pendientes.sort(por_fecha);
+  hechas.sort(por_fecha);
+  return { pendientes, hechas };
 }
 
 export function dia_de_tarea(tarea: PlanTarea, mes: string): string | null {

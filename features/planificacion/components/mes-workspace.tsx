@@ -4,9 +4,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, LayoutList, Plus, SquareKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { CubrirWorkspace } from "./cubrir-workspace";
 import { MesCalendario } from "./mes-calendario";
 import { MesKanban } from "./mes-kanban";
-import { MesLista } from "./mes-lista";
 import { MesObjetivosRail } from "./mes-objetivos-rail";
 import { useMesFiltro } from "./mes-filtro";
 import { PlanMesBadge } from "./plan-mes-badge";
@@ -22,7 +22,7 @@ import {
 } from "../lib/mes-board";
 import { objetivo_numero } from "../lib/objetivo-orden";
 import { vincular_tarea_objetivo } from "../actions/objetivo-actions";
-import type { CubrirWorkspace, PlanModulo, PlanTarea } from "../lib/types";
+import type { CubrirWorkspace as CubrirData, PlanModulo, PlanTarea } from "../lib/types";
 import { cn } from "@/lib/utils";
 
 type Vista = "kanban" | "lista" | "calendario";
@@ -34,7 +34,7 @@ export function MesWorkspace({
   can_write = true,
   open_tarea_id = null,
 }: {
-  data: CubrirWorkspace;
+  data: CubrirData;
   can_write?: boolean;
   open_tarea_id?: number | null;
 }) {
@@ -102,20 +102,25 @@ export function MesWorkspace({
   }
 
   return (
-    <div className="flex h-full min-h-0 flex-col gap-3">
-      <div className="flex shrink-0 flex-wrap items-center justify-between gap-3">
-        <div className="flex items-center gap-2">
-          <h1 className="text-xl font-semibold tracking-tight text-slate-900">
+    <div
+      className={cn(
+        vista === "kanban" && "flex h-[calc(100dvh-9.25rem)] min-h-0 flex-col gap-3",
+        vista !== "kanban" && "space-y-4",
+      )}
+    >
+      <div className="flex shrink-0 items-center gap-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <h1 className="truncate text-lg font-semibold tracking-tight text-slate-900">
             Trabajo del mes
           </h1>
           <PlanMesBadge plan={plan_mes} />
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-2">
           <VistaSwitch value={vista} on_change={set_vista} />
           {vista === "kanban" ? (
             <LensSwitch value={lens} on_change={set_lens} />
           ) : null}
-          {can_write ? (
+          {can_write && vista !== "lista" ? (
             <Button
               type="button"
               className="h-9 rounded-xl bg-slate-900 text-white hover:bg-slate-800"
@@ -133,30 +138,35 @@ export function MesWorkspace({
           Gerencia aún no emitió el plan de este mes.
         </p>
       ) : (
-        <div className={cn("flex min-h-0 flex-1 flex-col gap-4", panel && "lg:flex-row")}>
-          <MesObjetivosRail
-            objetivos={objetivos_visibles}
-            start={lens === "objetivo" && vista === "kanban" ? start : -1}
-            size={page_size}
-            open={panel}
-            on_toggle={() => set_panel((value) => !value)}
-            on_focus={focus_objetivo}
-          />
+        <div
+          className={cn(
+            vista === "kanban" && "flex min-h-0 flex-1 flex-col gap-4",
+            vista === "kanban" && panel && "lg:flex-row",
+          )}
+        >
+          {vista === "kanban" ? (
+            <MesObjetivosRail
+              objetivos={objetivos_visibles}
+              start={lens === "objetivo" ? start : -1}
+              size={page_size}
+              open={panel}
+              on_toggle={() => set_panel((value) => !value)}
+              on_focus={focus_objetivo}
+            />
+          ) : null}
           <div
             className={cn(
-              "flex min-h-0 min-w-0 flex-1 flex-col",
-              vista === "kanban" ? "overflow-hidden" : "overflow-y-auto",
+              vista === "kanban" && "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
             )}
           >
             {vista === "lista" ? (
-              <MesLista
-                objetivos={objetivos_visibles}
-                sueltas={sueltas_visibles}
-                assignee_ids={[]}
+              <CubrirWorkspace
+                embedded
                 can_write={can_write}
-                on_open={set_editing}
-                on_unlink={(tarea) => {
-                  void vincular_tarea_objetivo(tarea.id, null).then(refresh);
+                data={{
+                  ...data,
+                  objetivos: objetivos_visibles,
+                  sueltas: sueltas_visibles,
                 }}
               />
             ) : vista === "calendario" ? (
@@ -330,7 +340,7 @@ function LensSwitch({
   );
 }
 
-function modulos_of(apps: CubrirWorkspace["plan_apps"]): PlanModulo[] {
+function modulos_of(apps: CubrirData["plan_apps"]): PlanModulo[] {
   const seen = new Set<number>();
   const out: PlanModulo[] = [];
   for (const app of apps) {
@@ -344,7 +354,7 @@ function modulos_of(apps: CubrirWorkspace["plan_apps"]): PlanModulo[] {
 }
 
 function find_tarea(
-  objetivos: CubrirWorkspace["objetivos"],
+  objetivos: CubrirData["objetivos"],
   sueltas: PlanTarea[],
   id: number | null,
 ): PlanTarea | null {

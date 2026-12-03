@@ -1,13 +1,15 @@
 "use client";
 
+import type { ReactNode } from "react";
 import { ChevronLeft, ChevronRight, Plus } from "lucide-react";
 import { MesTaskCard } from "./mes-task-card";
-import type { MesColumna } from "../lib/mes-board";
+import { partir_carril, type MesColumna } from "../lib/mes-board";
 import type { PlanTarea } from "../lib/types";
 import { cn } from "@/lib/utils";
 
-const TONE: Record<MesColumna["tone"], string> = {
+const TONE: Record<MesColumna["tone"] | "cumplido", string> = {
   objetivo: "border-slate-200 bg-[#f8f9fb]",
+  cumplido: "border-emerald-200 bg-emerald-50/70",
   plus: "border-violet-200 bg-violet-50/80",
   todo: "border-slate-200 bg-[#f8f9fb]",
   progress: "border-amber-100 bg-amber-50/50",
@@ -48,62 +50,60 @@ export function MesKanban({
   const show_nav = plus != null && total > page_size;
 
   return (
-    <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 min-w-0 flex-1 items-stretch gap-1">
       {show_nav ? (
-        <div className="flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={on_prev}
-            disabled={start === 0}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-40"
-          >
-            <ChevronLeft className="h-3.5 w-3.5" />
-            Anterior
-          </button>
-          <span className="text-xs font-medium tabular-nums text-slate-500">
-            {from}–{to} de {total}
-          </span>
-          <button
-            type="button"
-            onClick={on_next}
-            disabled={start + page_size >= total}
-            className="inline-flex h-8 items-center gap-1 rounded-full border border-slate-200 bg-white px-3 text-xs font-semibold text-slate-700 disabled:opacity-40"
-          >
-            Siguiente
-            <ChevronRight className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        <LaneArrow
+          label="Objetivos anteriores"
+          disabled={start === 0}
+          onClick={on_prev}
+        >
+          <ChevronLeft className="h-5 w-5" />
+        </LaneArrow>
       ) : null}
-      <div
-        className="grid min-h-0 flex-1 items-stretch gap-3"
-        style={{
-          gridTemplateColumns: [
-            columns.length > 0 ? `repeat(${columns.length}, minmax(0, 1fr))` : null,
-            plus ? (columns.length > 0 ? "240px" : "minmax(0, 280px)") : null,
-          ]
-            .filter(Boolean)
-            .join(" "),
-        }}
-      >
-        {columns.map((column) => (
-          <Column
-            key={column.key}
-            column={column}
-            can_write={can_write}
-            show_objetivo={show_objetivo}
-            on_open={on_open}
-            on_add={
-              plus && on_add ? () => on_add(column.objetivo_id) : undefined
-            }
-            on_link={
-              plus && on_link && column.objetivo_id
-                ? () => on_link(column.objetivo_id as number)
-                : undefined
-            }
-            on_unlink={on_unlink}
-          />
-        ))}
-        {plus ? (
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
+        {show_nav ? (
+          <p className="mb-1 text-center text-[11px] tabular-nums text-slate-400">
+            {from}–{to} de {total}
+          </p>
+        ) : null}
+        <div
+          className="grid min-h-0 flex-1 items-stretch gap-3"
+          style={{
+            gridTemplateColumns:
+              columns.length > 0 ? `repeat(${columns.length}, minmax(0, 1fr))` : "minmax(0, 1fr)",
+          }}
+        >
+          {columns.map((column) => (
+            <Column
+              key={column.key}
+              column={column}
+              can_write={can_write}
+              show_objetivo={show_objetivo}
+              on_open={on_open}
+              on_add={
+                plus && on_add ? () => on_add(column.objetivo_id) : undefined
+              }
+              on_link={
+                plus && on_link && column.objetivo_id
+                  ? () => on_link(column.objetivo_id as number)
+                  : undefined
+              }
+              on_unlink={on_unlink}
+            />
+          ))}
+        </div>
+      </div>
+      {show_nav ? (
+        <LaneArrow
+          label="Objetivos siguientes"
+          disabled={start + page_size >= total}
+          onClick={on_next}
+        >
+          <ChevronRight className="h-5 w-5" />
+        </LaneArrow>
+      ) : null}
+      {plus ? (
+        <div className="flex h-full w-[240px] shrink-0">
           <Column
             column={plus}
             can_write={can_write}
@@ -112,9 +112,33 @@ export function MesKanban({
             on_add={on_add ? () => on_add(null) : undefined}
             on_unlink={on_unlink}
           />
-        ) : null}
-      </div>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+function LaneArrow({
+  label,
+  disabled,
+  onClick,
+  children,
+}: {
+  label: string;
+  disabled: boolean;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      disabled={disabled}
+      onClick={onClick}
+      className="my-auto flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-white hover:text-slate-900 disabled:opacity-30"
+    >
+      {children}
+    </button>
   );
 }
 
@@ -135,16 +159,25 @@ function Column({
   on_link?: () => void;
   on_unlink: (tarea: PlanTarea) => void;
 }) {
+  const por_fecha = column.tone === "objetivo" || column.tone === "plus";
+  const grupos = partir_carril(column.tareas);
   return (
     <section
       className={cn(
         "flex h-full min-h-0 min-w-0 flex-col rounded-2xl border p-2",
-        TONE[column.tone],
+        column.cumplido ? TONE.cumplido : TONE[column.tone],
       )}
     >
       <header className="flex shrink-0 items-start gap-2 px-1.5 py-1.5">
         {column.numero != null ? (
-          <span className="inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold text-violet-800 ring-1 ring-violet-100">
+          <span
+            className={cn(
+              "inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold ring-1",
+              column.cumplido
+                ? "text-emerald-800 ring-emerald-200"
+                : "text-violet-800 ring-violet-100",
+            )}
+          >
             {column.numero}
           </span>
         ) : null}
@@ -168,25 +201,31 @@ function Column({
           </button>
         ) : null}
       </header>
-      <div className="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto px-0.5 pb-1">
-        {column.tareas.length === 0 ? (
+      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto px-0.5 pb-1">
+        {!por_fecha && column.tareas.length === 0 || (por_fecha && grupos.pendientes.length === 0 && grupos.hechas.length === 0) ? (
           <p className="rounded-xl border border-dashed border-slate-200 bg-white/70 px-3 py-6 text-center text-xs text-slate-400">
             Sin tareas
           </p>
         ) : (
-          column.tareas.map((tarea) => (
-            <MesTaskCard
-              key={tarea.id}
-              tarea={tarea}
+          <>
+            <CarrilGrupo
+              tareas={grupos.pendientes}
+              hechas={false}
               show_objetivo={show_objetivo}
-              on_open={() => on_open(tarea)}
-              on_unlink={
-                can_write && tarea.objetivo_id
-                  ? () => on_unlink(tarea)
-                  : undefined
-              }
+              can_write={can_write}
+              on_open={on_open}
+              on_unlink={on_unlink}
             />
-          ))
+            <CarrilGrupo
+              titulo="Completadas"
+              tareas={grupos.hechas}
+              hechas
+              show_objetivo={show_objetivo}
+              can_write={can_write}
+              on_open={on_open}
+              on_unlink={on_unlink}
+            />
+          </>
         )}
       </div>
       {can_write && on_link ? (
@@ -199,5 +238,45 @@ function Column({
         </button>
       ) : null}
     </section>
+  );
+}
+
+function CarrilGrupo({
+  titulo,
+  tareas,
+  hechas,
+  show_objetivo,
+  can_write,
+  on_open,
+  on_unlink,
+}: {
+  titulo?: string;
+  tareas: PlanTarea[];
+  hechas: boolean;
+  show_objetivo: boolean;
+  can_write: boolean;
+  on_open: (tarea: PlanTarea) => void;
+  on_unlink: (tarea: PlanTarea) => void;
+}) {
+  if (tareas.length === 0) return null;
+  return (
+    <div className={cn("flex flex-col gap-2", hechas && "rounded-xl bg-emerald-50/80 p-1.5")}>
+      {titulo ? (
+        <p className="px-1 text-[11px] font-semibold uppercase tracking-wide text-emerald-700">
+          {titulo}
+        </p>
+      ) : null}
+      {tareas.map((tarea) => (
+        <MesTaskCard
+          key={tarea.id}
+          tarea={tarea}
+          show_objetivo={show_objetivo}
+          on_open={() => on_open(tarea)}
+          on_unlink={
+            can_write && tarea.objetivo_id ? () => on_unlink(tarea) : undefined
+          }
+        />
+      ))}
+    </div>
   );
 }

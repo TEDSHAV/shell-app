@@ -4,7 +4,7 @@ import { BarChart2, Columns3, Target, Ticket } from "lucide-react";
 import Link from "next/link";
 import { useEffect } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
-import { MesFiltroChips } from "./mes-filtro";
+import { MesFiltroControl } from "./mes-filtro";
 import { PlanMonthPicker } from "./plan-month-picker";
 import {
   PLAN_MES_COOKIE,
@@ -35,9 +35,9 @@ export function ObjetivosPeriodoBar({ show_bandeja }: { show_bandeja: boolean })
   if (!visible) return null;
 
   return (
-    <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-[#f4f5f7]/95 px-6 py-3 backdrop-blur">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <nav className="inline-flex flex-wrap rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+    <div className="sticky top-0 z-20 border-b border-slate-200/80 bg-[#f4f5f7]/95 px-6 py-2.5 backdrop-blur">
+      <div className="flex items-center gap-3">
+        <nav className="inline-flex shrink-0 rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
           {tabs.map((ruta) => {
             const Icon = ruta.icon;
             const active = pathname === ruta.href;
@@ -58,13 +58,11 @@ export function ObjetivosPeriodoBar({ show_bandeja }: { show_bandeja: boolean })
             );
           })}
         </nav>
-        <PlanMonthPicker mes={mes} />
-      </div>
-      {pathname === "/ted/planificacion/mes" ? (
-        <div className="mt-2">
-          <MesFiltroChips />
+        <div className="ml-auto flex shrink-0 items-center gap-2">
+          {pathname === "/ted/planificacion/mes" ? <MesFiltroControl /> : null}
+          <PlanMonthPicker mes={mes} />
         </div>
-      ) : null}
+      </div>
     </div>
   );
 }

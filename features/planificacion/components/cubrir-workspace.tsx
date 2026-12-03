@@ -21,9 +21,11 @@ import type { PlanModulo, PlanTarea } from "../lib/types";
 export function CubrirWorkspace({
   data,
   can_write = true,
+  embedded = false,
 }: {
   data: CubrirWorkspace;
   can_write?: boolean;
+  embedded?: boolean;
 }) {
   const router = useRouter();
   const {
@@ -66,6 +68,7 @@ export function CubrirWorkspace({
 
   return (
     <div className="space-y-6">
+      {embedded ? null : (
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <div className="flex flex-wrap items-center gap-2">
@@ -80,6 +83,7 @@ export function CubrirWorkspace({
         </div>
         <PlanMonthPicker mes={mes} />
       </div>
+      )}
       {unpublished_hidden ? null : objetivos.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           <button

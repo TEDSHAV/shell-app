@@ -8,6 +8,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Users, X } from "lucide-react";
 import { AVATAR_COLORS } from "../lib/display";
 import type { PlanParticipante } from "../lib/types";
 import { cn } from "@/lib/utils";
@@ -16,7 +17,7 @@ type MesFiltro = {
   people: PlanParticipante[];
   selected: number[];
   set_people: (people: PlanParticipante[]) => void;
-  toggle: (id: number) => void;
+  choose: (id: number) => void;
   clear: () => void;
 };
 
@@ -25,15 +26,11 @@ const MesFiltroContext = createContext<MesFiltro | null>(null);
 export function MesFiltroProvider({ children }: { children: ReactNode }) {
   const [people, set_people] = useState<PlanParticipante[]>([]);
   const [selected, set_selected] = useState<number[]>([]);
-  const toggle = useCallback((id: number) => {
-    set_selected((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
-    );
-  }, []);
+  const choose = useCallback((id: number) => set_selected([id]), []);
   const clear = useCallback(() => set_selected([]), []);
   const value = useMemo(
-    () => ({ people, selected, set_people, toggle, clear }),
-    [people, selected, toggle, clear],
+    () => ({ people, selected, set_people, choose, clear }),
+    [people, selected, choose, clear],
   );
   return (
     <MesFiltroContext.Provider value={value}>{children}</MesFiltroContext.Provider>
@@ -48,54 +45,96 @@ export function useMesFiltro(): MesFiltro {
   return value;
 }
 
-export function MesFiltroChips() {
-  const { people, selected, toggle, clear } = useMesFiltro();
+export function MesFiltroControl() {
+  const { people, selected, choose, clear } = useMesFiltro();
+  const [open, set_open] = useState(false);
   if (people.length === 0) return null;
-  const todos = selected.length === 0;
+  const id = selected[0];
+  const person = id > 0 ? people.find((item) => item.usuario_id === id) : null;
+
+  if (person || id === 0) {
+    return (
+      <span className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white py-0.5 pl-0.5 pr-1 ring-1 ring-violet-300">
+        <span
+          className={cn(
+            "flex h-7 w-7 items-center justify-center rounded-full text-[10px] font-bold text-white",
+            person
+              ? AVATAR_COLORS[person.usuario_id % AVATAR_COLORS.length]
+              : "bg-slate-400",
+          )}
+        >
+          {person?.initials ?? "—"}
+        </span>
+        <span className="max-w-[10rem] truncate text-xs font-semibold text-slate-800">
+          {person?.nombre ?? "Sin asignar"}
+        </span>
+        <button
+          type="button"
+          onClick={clear}
+          className="rounded-full p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+          aria-label="Ver a todos"
+        >
+          <X className="h-3.5 w-3.5" />
+        </button>
+      </span>
+    );
+  }
 
   return (
-    <div className="flex min-w-0 flex-1 flex-wrap items-center gap-1.5">
+    <div className="relative">
       <button
         type="button"
-        onClick={clear}
-        className={cn(
-          "h-8 rounded-full px-3 text-xs font-semibold",
-          todos ? "bg-slate-900 text-white" : "bg-white text-slate-500 ring-1 ring-slate-200",
-        )}
+        onClick={() => set_open((value) => !value)}
+        className="inline-flex h-9 items-center gap-1.5 rounded-full bg-white px-3 text-sm font-semibold text-slate-600 ring-1 ring-slate-200"
       >
-        Todos
+        <Users className="h-4 w-4" />
+        Persona
       </button>
-      <PersonaChip
-        active={selected.includes(0)}
-        initials="—"
-        nombre="Sin asignar"
-        color="bg-slate-400"
-        onClick={() => toggle(0)}
-      />
-      {people.map((person) => (
-        <PersonaChip
-          key={person.usuario_id}
-          active={selected.includes(person.usuario_id)}
-          initials={person.initials}
-          nombre={person.nombre}
-          color={AVATAR_COLORS[person.usuario_id % AVATAR_COLORS.length]}
-          onClick={() => toggle(person.usuario_id)}
-        />
-      ))}
+      {open ? (
+        <>
+          <button
+            type="button"
+            aria-label="Cerrar"
+            className="fixed inset-0 z-20 cursor-default"
+            onClick={() => set_open(false)}
+          />
+          <div className="absolute right-0 z-30 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-1.5 shadow-lg">
+            <Opcion
+              nombre="Sin asignar"
+              initials="—"
+              color="bg-slate-400"
+              onClick={() => {
+                choose(0);
+                set_open(false);
+              }}
+            />
+            {people.map((item) => (
+              <Opcion
+                key={item.usuario_id}
+                nombre={item.nombre}
+                initials={item.initials}
+                color={AVATAR_COLORS[item.usuario_id % AVATAR_COLORS.length]}
+                onClick={() => {
+                  choose(item.usuario_id);
+                  set_open(false);
+                }}
+              />
+            ))}
+          </div>
+        </>
+      ) : null}
     </div>
   );
 }
 
-function PersonaChip({
-  active,
-  initials,
+function Opcion({
   nombre,
+  initials,
   color,
   onClick,
 }: {
-  active: boolean;
-  initials: string;
   nombre: string;
+  initials: string;
   color: string;
   onClick: () => void;
 }) {
@@ -103,12 +142,7 @@ function PersonaChip({
     <button
       type="button"
       onClick={onClick}
-      className={cn(
-        "inline-flex h-8 max-w-full items-center gap-1.5 rounded-full py-0.5 pl-0.5 pr-3 text-left",
-        active
-          ? "bg-violet-50 text-violet-950 ring-2 ring-violet-400"
-          : "bg-white text-slate-700 ring-1 ring-slate-200",
-      )}
+      className="flex w-full items-center gap-2 rounded-xl px-2 py-1.5 text-left text-sm hover:bg-slate-50"
     >
       <span
         className={cn(
@@ -118,7 +152,7 @@ function PersonaChip({
       >
         {initials}
       </span>
-      <span className="truncate text-xs font-semibold">{nombre}</span>
+      <span className="truncate">{nombre}</span>
     </button>
   );
 }

@@ -55,10 +55,13 @@ export function MesObjetivosRail({
           <article
             key={item.id}
             className={cn(
-              "rounded-2xl border bg-white p-3 text-left shadow-sm",
+              "rounded-2xl border p-3 text-left shadow-sm",
+              item.avance >= 100 ? "border-emerald-200 bg-emerald-50/80" : "bg-white",
               visible
                 ? "border-violet-300 ring-2 ring-violet-100"
-                : "border-slate-200",
+                : item.avance >= 100
+                  ? "border-emerald-200"
+                  : "border-slate-200",
             )}
           >
             <button
@@ -76,7 +79,10 @@ export function MesObjetivosRail({
             <span className="mt-2 flex items-center gap-2">
               <span className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-100">
                 <span
-                  className="block h-full rounded-full bg-violet-500"
+                  className={cn(
+                    "block h-full rounded-full",
+                    item.avance >= 100 ? "bg-emerald-500" : "bg-violet-500",
+                  )}
                   style={{ width: `${Math.min(100, item.avance)}%` }}
                 />
               </span>
@@ -85,7 +91,7 @@ export function MesObjetivosRail({
               </span>
             </span>
             {item.descripcion ? (
-              <div className="mt-2 max-h-36 overflow-y-auto rounded-xl bg-slate-50 px-3 py-2 text-left">
+              <div className="mt-2 rounded-xl bg-slate-50 px-3 py-2 text-left">
                 <ObjetivoDescripcion
                   text={item.descripcion}
                   className="text-[13px]"
