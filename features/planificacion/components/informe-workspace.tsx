@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ChevronDown, FileDown, Link2, Sheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -38,11 +38,13 @@ import {
   compromiso_pct_from,
   filter_informe_objetivos,
   filter_informe_plus,
+  informe_responsables,
   informe_tabs,
   type InformeTabId,
 } from "../lib/informe-scope";
 import { format_month_label } from "../lib/plan-month";
 import { empty_plan_mes } from "../lib/plan-mes";
+import { useMesFiltroOptional } from "./mes-filtro";
 import { PlanMesBadge } from "./plan-mes-badge";
 import type { PlanTarea } from "../lib/types";
 
@@ -66,7 +68,22 @@ export function InformeWorkspace({
   abrir_en_mes?: boolean;
 }) {
   const router = useRouter();
+  const filtro = useMesFiltroOptional();
   const [tab, set_tab] = useState<InformeTabId>("general");
+  const people = useMemo(() => informe_responsables(data), [data]);
+  const set_people = filtro?.set_people;
+  useEffect(() => {
+    if (!set_people) return;
+    set_people(people);
+    return () => set_people([]);
+  }, [people, set_people]);
+  const persona_id = filtro?.selected[0];
+  const alcance: InformeTabId =
+    filtro == null
+      ? tab
+      : persona_id != null && persona_id > 0
+        ? persona_id
+        : "general";
   const [export_busy, set_export_busy] = useState<ExportKind | null>(null);
   const [share_url, set_share_url] = useState<string | null>(null);
   const [share_error, set_share_error] = useState<string | null>(null);
@@ -75,14 +92,18 @@ export function InformeWorkspace({
   const [view_tarea, set_view_tarea] = useState<ViewTarea | null>(null);
 
   const tabs = useMemo(() => informe_tabs(data), [data]);
-  const objetivos = useMemo(
-    () => filter_informe_objetivos(data.objetivos, tab),
-    [data.objetivos, tab],
-  );
-  const plus = useMemo(
-    () => filter_informe_plus(data.plus, tab),
-    [data.plus, tab],
-  );
+  const objetivos = useMemo(() => {
+    if (filtro && persona_id === 0) {
+      return data.objetivos.filter((item) => item.responsables.length === 0);
+    }
+    return filter_informe_objetivos(data.objetivos, alcance);
+  }, [alcance, data.objetivos, filtro, persona_id]);
+  const plus = useMemo(() => {
+    if (filtro && persona_id === 0) {
+      return data.plus.filter((item) => item.asignado_ids.length === 0);
+    }
+    return filter_informe_plus(data.plus, alcance);
+  }, [alcance, data.plus, filtro, persona_id]);
   const compromiso_pct = useMemo(
     () => compromiso_pct_from(objetivos),
     [objetivos],
@@ -273,7 +294,7 @@ export function InformeWorkspace({
         </p>
       ) : null}
 
-      {tabs.length > 1 ? (
+      {filtro == null && tabs.length > 1 ? (
         <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-100/80 p-1.5">
           {tabs.map((item) => {
             const active = tab === item.id;

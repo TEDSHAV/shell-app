@@ -38,19 +38,19 @@ export default async function TedMesPage({
     unpublished_objetivos: hide_draft ? "hide" : "include",
   });
 
+  if (!loaded.ok) {
+    return (
+      <p className="mx-6 mt-2 rounded-xl border border-red-100 bg-white px-4 py-3 text-sm text-red-600">
+        {loaded.error}
+      </p>
+    );
+  }
+
   return (
-    <div className="px-6 pb-8 pt-2">
-      {loaded.ok ? (
-        <MesWorkspace
-          data={loaded.data}
-          can_write={can_write}
-          open_tarea_id={Number.isInteger(open_tarea_id) ? open_tarea_id : null}
-        />
-      ) : (
-        <p className="rounded-xl border border-red-100 bg-white px-4 py-3 text-sm text-red-600">
-          {loaded.error}
-        </p>
-      )}
-    </div>
+    <MesWorkspace
+      data={loaded.data}
+      can_write={can_write}
+      open_tarea_id={Number.isInteger(open_tarea_id) ? open_tarea_id : null}
+    />
   );
 }

@@ -84,7 +84,7 @@ export function CubrirWorkspace({
         <PlanMonthPicker mes={mes} />
       </div>
       )}
-      {unpublished_hidden ? null : objetivos.length > 0 ? (
+      {embedded || unpublished_hidden ? null : objetivos.length > 0 ? (
         <div className="flex flex-wrap gap-2">
           <button
             type="button"

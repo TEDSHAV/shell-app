@@ -59,7 +59,10 @@ export function ObjetivosPeriodoBar({ show_bandeja }: { show_bandeja: boolean })
           })}
         </nav>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          {pathname === "/ted/planificacion/mes" ? <MesFiltroControl /> : null}
+          {pathname === "/ted/planificacion/mes" ||
+          pathname === "/ted/planificacion/cierre" ? (
+            <MesFiltroControl />
+          ) : null}
           <PlanMonthPicker mes={mes} />
         </div>
       </div>

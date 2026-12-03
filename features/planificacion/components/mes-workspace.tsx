@@ -104,8 +104,10 @@ export function MesWorkspace({
   return (
     <div
       className={cn(
-        vista === "kanban" && "flex h-[calc(100dvh-9.25rem)] min-h-0 flex-col gap-3",
-        vista !== "kanban" && "space-y-4",
+        "px-6 pt-2",
+        vista === "kanban"
+          ? "flex h-full min-h-0 flex-col gap-3 overflow-hidden pb-3"
+          : "space-y-4 pb-8",
       )}
     >
       <div className="flex shrink-0 items-center gap-3">
@@ -116,10 +118,15 @@ export function MesWorkspace({
           <PlanMesBadge plan={plan_mes} />
         </div>
         <div className="ml-auto flex shrink-0 items-center gap-2">
-          <VistaSwitch value={vista} on_change={set_vista} />
-          {vista === "kanban" ? (
-            <LensSwitch value={lens} on_change={set_lens} />
-          ) : null}
+          <div className="inline-flex items-center rounded-2xl bg-white p-1 shadow-sm ring-1 ring-slate-200">
+            <VistaSwitch value={vista} on_change={set_vista} />
+            {vista === "kanban" ? (
+              <>
+                <span className="mx-1 h-5 w-px bg-slate-200" />
+                <LensSwitch value={lens} on_change={set_lens} />
+              </>
+            ) : null}
+          </div>
           {can_write && vista !== "lista" ? (
             <Button
               type="button"
@@ -286,7 +293,7 @@ function VistaSwitch({
     { id: "calendario", label: "Calendario", icon: CalendarDays },
   ];
   return (
-    <div className="inline-flex rounded-2xl bg-slate-100 p-1">
+    <div className="inline-flex">
       {options.map((option) => {
         const Icon = option.icon;
         const active = value === option.id;
@@ -317,7 +324,7 @@ function LensSwitch({
   on_change: (value: Lens) => void;
 }) {
   return (
-    <div className="inline-flex rounded-2xl bg-white p-1 ring-1 ring-slate-200">
+    <div className="inline-flex">
       {(
         [
           ["objetivo", "Por objetivo"],

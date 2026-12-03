@@ -61,11 +61,6 @@ export function MesKanban({
         </LaneArrow>
       ) : null}
       <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-        {show_nav ? (
-          <p className="mb-1 text-center text-[11px] tabular-nums text-slate-400">
-            {from}–{to} de {total}
-          </p>
-        ) : null}
         <div
           className="grid min-h-0 flex-1 items-stretch gap-3"
           style={{
@@ -94,13 +89,20 @@ export function MesKanban({
         </div>
       </div>
       {show_nav ? (
-        <LaneArrow
-          label="Objetivos siguientes"
-          disabled={start + page_size >= total}
-          onClick={on_next}
-        >
-          <ChevronRight className="h-5 w-5" />
-        </LaneArrow>
+        <div className="relative flex w-8 shrink-0 items-center justify-center">
+          <LaneArrow
+            label="Objetivos siguientes"
+            disabled={start + page_size >= total}
+            onClick={on_next}
+          >
+            <ChevronRight className="h-5 w-5" />
+          </LaneArrow>
+          <span className="absolute bottom-2 text-center text-[10px] leading-tight tabular-nums text-slate-400">
+            {from}–{to}
+            <br />
+            de {total}
+          </span>
+        </div>
       ) : null}
       {plus ? (
         <div className="flex h-full w-[240px] shrink-0">
@@ -135,7 +137,7 @@ function LaneArrow({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="my-auto flex h-10 w-8 shrink-0 items-center justify-center rounded-full text-slate-500 hover:bg-white hover:text-slate-900 disabled:opacity-30"
+      className="flex h-10 w-8 shrink-0 items-center justify-center self-center rounded-full text-slate-500 hover:bg-white hover:text-slate-900 disabled:opacity-30"
     >
       {children}
     </button>
