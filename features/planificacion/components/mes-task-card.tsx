@@ -71,7 +71,7 @@ export function MesTaskCard({
         }, 0);
       }}
       className={cn(
-        "rounded-2xl border border-slate-200 bg-white shadow-sm",
+        "rounded-2xl border border-slate-200/80 bg-white shadow-sm transition duration-200 hover:-translate-y-0.5 hover:shadow-md",
         on_drag_start && "cursor-grab active:cursor-grabbing",
         dragging && "opacity-40",
       )}

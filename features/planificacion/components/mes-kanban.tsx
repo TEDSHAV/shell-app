@@ -10,12 +10,12 @@ import type { PlanTarea } from "../lib/types";
 import { cn } from "@/lib/utils";
 
 const TONE: Record<MesColumna["tone"] | "cumplido", string> = {
-  objetivo: "border-slate-200 bg-[#f8f9fb]",
-  cumplido: "border-emerald-200 bg-emerald-50/70",
-  plus: "border-violet-200 bg-violet-50/80",
-  todo: "border-slate-200 bg-[#f8f9fb]",
-  progress: "border-amber-100 bg-amber-50/50",
-  done: "border-emerald-100 bg-emerald-50/40",
+  objetivo: "border-violet-100 border-t-violet-400 bg-white shadow-sm",
+  cumplido: "border-emerald-200 border-t-emerald-500 bg-emerald-50/80 shadow-sm",
+  plus: "border-fuchsia-200 border-t-fuchsia-500 bg-gradient-to-b from-fuchsia-50 to-white shadow-sm",
+  todo: "border-sky-100 border-t-sky-400 bg-white shadow-sm",
+  progress: "border-amber-200 border-t-amber-400 bg-amber-50/70 shadow-sm",
+  done: "border-emerald-200 border-t-emerald-500 bg-emerald-50/70 shadow-sm",
 };
 
 export function MesKanban({
@@ -26,6 +26,7 @@ export function MesKanban({
   page_size,
   can_write,
   show_objetivo,
+  slide = "next",
   on_prev,
   on_next,
   on_open,
@@ -43,6 +44,7 @@ export function MesKanban({
   page_size: number;
   can_write: boolean;
   show_objetivo: boolean;
+  slide?: "next" | "prev";
   on_prev: () => void;
   on_next: () => void;
   on_open: (tarea: PlanTarea) => void;
@@ -89,7 +91,11 @@ export function MesKanban({
         </LaneArrow>
       ) : null}
       <div
-        className="grid h-full min-h-0 min-w-0 gap-3"
+        key={columns.map((column) => column.key).join("-")}
+        className={cn(
+          "grid h-full min-h-0 min-w-0 gap-3 animate-in fade-in duration-300",
+          slide === "next" ? "slide-in-from-right-6" : "slide-in-from-left-6",
+        )}
         style={{
           gridTemplateColumns:
             columns.length > 0
@@ -181,7 +187,7 @@ function LaneArrow({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="flex h-10 w-8 shrink-0 items-center justify-center self-center rounded-full text-slate-500 hover:bg-white hover:text-slate-900 disabled:opacity-30"
+      className="flex h-10 w-8 shrink-0 items-center justify-center self-center rounded-full bg-white text-violet-700 shadow-sm ring-1 ring-violet-100 transition hover:bg-violet-600 hover:text-white disabled:opacity-30 disabled:hover:bg-white disabled:hover:text-violet-700"
     >
       {children}
     </button>
@@ -243,7 +249,7 @@ function Column({
         on_place(column, tarea_id);
       }}
       className={cn(
-        "flex h-full min-h-0 min-w-0 w-full flex-col rounded-2xl border p-2",
+        "flex h-full min-h-0 min-w-0 w-full flex-col rounded-2xl border border-t-4 p-2 transition-shadow",
         column.cumplido ? TONE.cumplido : TONE[column.tone],
         over && "ring-2 ring-violet-400",
       )}

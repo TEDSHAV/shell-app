@@ -45,6 +45,7 @@ export function ObjetivosPeriodoBar({ show_bandeja }: { show_bandeja: boolean })
               <Link
                 key={ruta.href}
                 href={`${ruta.href}?mes=${mes}`}
+                prefetch
                 className={cn(
                   "inline-flex h-9 items-center gap-2 rounded-xl px-3 text-sm font-semibold",
                   active

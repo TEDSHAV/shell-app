@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { CalendarDays, LayoutList, Plus, SquareKanban } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -17,6 +17,7 @@ import {
   columnas_estado,
   columnas_objetivo,
   filtrar_tareas,
+  inicio_vecino,
   objetivos_de_personas,
   personas_del_mes,
 } from "../lib/mes-board";
@@ -42,7 +43,9 @@ export function MesWorkspace({
   const router = useRouter();
   const { mes, plan_mes, unpublished_hidden, objetivos, sueltas, plan_apps, usuarios } =
     data;
-  const [vista, set_vista] = useState<Vista>("kanban");
+  const [vista, set_vista_now] = useState<Vista>("kanban");
+  const [vista_pending, start_vista] = useTransition();
+  const [slide, set_slide] = useState<"next" | "prev">("next");
   const [lens, set_lens] = useState<Lens>("objetivo");
   const [panel, set_panel] = useState(true);
   const [page_size, set_page_size] = useState(3);
@@ -112,6 +115,17 @@ export function MesWorkspace({
 
   function refresh() {
     router.refresh();
+  }
+
+  function set_vista(next: Vista) {
+    start_vista(() => set_vista_now(next));
+  }
+
+  function pasar_pagina(direction: 1 | -1) {
+    set_slide(direction === 1 ? "next" : "prev");
+    set_start(
+      inicio_vecino(objetivos_visibles.length, page_size, start, direction),
+    );
   }
 
   function mover_tarea(tarea_id: number, objetivo_id: number | null) {
@@ -196,6 +210,7 @@ export function MesWorkspace({
           <div
             className={cn(
               vista === "kanban" && "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+              vista_pending && "pointer-events-none opacity-60",
             )}
           >
             {vista === "lista" ? (
@@ -241,8 +256,9 @@ export function MesWorkspace({
                 page_size={page_size}
                 can_write={can_write}
                 show_objetivo={false}
-                on_prev={() => set_start(Math.max(0, start - 1))}
-                on_next={() => set_start(Math.min(max_start, start + 1))}
+                slide={slide}
+                on_prev={() => pasar_pagina(-1)}
+                on_next={() => pasar_pagina(1)}
                 on_open={set_editing}
                 on_add={(objetivo_id) =>
                   set_nueva({ objetivo_id, locked: true, defer: false })

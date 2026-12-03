@@ -137,6 +137,37 @@ export function celdas_del_mes(mes: string): Array<string | null> {
   return cells;
 }
 
+/** Inicios de cada página. La última se alinea al final si no cierra en tres. */
+export function inicios_de_pagina(total: number, size: number): number[] {
+  const page = Math.max(1, size);
+  if (total <= page) return [0];
+  const starts: number[] = [];
+  for (let cursor = 0; cursor + page < total; cursor += page) {
+    starts.push(cursor);
+  }
+  const last = total - page;
+  if (starts[starts.length - 1] !== last) starts.push(last);
+  return starts;
+}
+
+export function inicio_vecino(
+  total: number,
+  size: number,
+  start: number,
+  direction: 1 | -1,
+): number {
+  const starts = inicios_de_pagina(total, size);
+  let index = 0;
+  for (let cursor = 1; cursor < starts.length; cursor += 1) {
+    if (Math.abs(starts[cursor] - start) < Math.abs(starts[index] - start)) {
+      index = cursor;
+    }
+  }
+  const next = index + direction;
+  if (next < 0 || next >= starts.length) return starts[index] ?? 0;
+  return starts[next] ?? 0;
+}
+
 export function etiqueta_fecha(tarea: PlanTarea): string {
   return (
     tarea.fecha_fin?.slice(0, 10) ||
