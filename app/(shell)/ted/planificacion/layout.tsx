@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { canAccessTedApp, isTedMember } from "@/actions/ted";
+import { ObjetivosPeriodoBar } from "@/features/planificacion/components/objetivos-periodo-bar";
 
 export default async function TedPlanificacionLayout({
   children,
@@ -29,6 +31,9 @@ export default async function TedPlanificacionLayout({
           {back_label}
         </Link>
       </div>
+      <Suspense fallback={null}>
+        <ObjetivosPeriodoBar show_bandeja={ted} />
+      </Suspense>
       {children}
     </div>
   );

@@ -1,0 +1,109 @@
+import { people_on_tarea, unique_people } from "./people";
+import { PLAN_KANBAN_COLUMNS, kanban_column_of_tarea } from "./plan-kanban";
+import type { PlanObjetivoCover, PlanParticipante, PlanTarea } from "./types";
+
+export function tarea_de_asignado(tarea: PlanTarea, ids: number[]): boolean {
+  if (ids.length === 0) return true;
+  const people = people_on_tarea(tarea);
+  if (people.length === 0) return ids.includes(0);
+  return people.some((person) => ids.includes(person.usuario_id));
+}
+
+export function personas_del_mes(
+  objetivos: PlanObjetivoCover[],
+  sueltas: PlanTarea[],
+): PlanParticipante[] {
+  return unique_people(
+    [...objetivos.flatMap((item) => item.tareas), ...sueltas].flatMap(
+      people_on_tarea,
+    ),
+  ).sort((a, b) => a.nombre.localeCompare(b.nombre, "es"));
+}
+
+export function filtrar_tareas(tareas: PlanTarea[], ids: number[]): PlanTarea[] {
+  return tareas.filter((tarea) => tarea_de_asignado(tarea, ids));
+}
+
+export type MesColumna = {
+  key: string;
+  title: string;
+  numero: number | null;
+  tone: "objetivo" | "plus" | "todo" | "progress" | "done";
+  objetivo_id: number | null;
+  tareas: PlanTarea[];
+};
+
+export function columnas_objetivo(
+  objetivos: PlanObjetivoCover[],
+  ids: number[],
+  start: number,
+  size: number,
+): MesColumna[] {
+  return objetivos.slice(start, start + size).map((item) => ({
+    key: `obj-${item.id}`,
+    title: item.titulo,
+    numero: item.orden,
+    tone: "objetivo",
+    objetivo_id: item.id,
+    tareas: filtrar_tareas(item.tareas, ids),
+  }));
+}
+
+export function columna_plus(sueltas: PlanTarea[], ids: number[]): MesColumna {
+  return {
+    key: "plus",
+    title: "Plus",
+    numero: null,
+    tone: "plus",
+    objetivo_id: null,
+    tareas: filtrar_tareas(sueltas, ids),
+  };
+}
+
+export function columnas_estado(
+  objetivos: PlanObjetivoCover[],
+  sueltas: PlanTarea[],
+  ids: number[],
+): MesColumna[] {
+  const all = filtrar_tareas(
+    [...objetivos.flatMap((item) => item.tareas), ...sueltas],
+    ids,
+  );
+  return PLAN_KANBAN_COLUMNS.map((column) => ({
+    key: column.id,
+    title: column.label,
+    numero: null,
+    tone: column.id,
+    objetivo_id: null,
+    tareas: all.filter((tarea) => kanban_column_of_tarea(tarea) === column.id),
+  }));
+}
+
+export function dia_de_tarea(tarea: PlanTarea, mes: string): string | null {
+  const raw = (tarea.fecha_fin || tarea.fecha_inicio || "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(raw) || !raw.startsWith(`${mes}-`)) return null;
+  return raw;
+}
+
+export function celdas_del_mes(mes: string): Array<string | null> {
+  const [year, month] = mes.split("-").map(Number);
+  const first = new Date(Date.UTC(year, month - 1, 1));
+  const offset = (first.getUTCDay() + 6) % 7;
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  const cells: Array<string | null> = [];
+  for (let index = 0; index < offset; index += 1) cells.push(null);
+  for (let day = 1; day <= last; day += 1) {
+    cells.push(`${mes}-${String(day).padStart(2, "0")}`);
+  }
+  while (cells.length % 7 !== 0) cells.push(null);
+  return cells;
+}
+
+export function etiqueta_fecha(tarea: PlanTarea): string {
+  return (
+    tarea.fecha_fin?.slice(0, 10) ||
+    tarea.fecha_inicio?.slice(0, 10) ||
+    tarea.trimestre ||
+    "Sin fecha"
+  );
+}

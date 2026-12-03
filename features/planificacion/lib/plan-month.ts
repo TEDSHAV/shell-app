@@ -1,5 +1,39 @@
 const MONTH_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 
+export const PLAN_MES_COOKIE = "ted_plan_mes";
+
+export function explicit_plan_month(
+  raw: string | string[] | undefined,
+): string | null {
+  const value = Array.isArray(raw) ? raw[0] : raw;
+  return value && MONTH_RE.test(value) ? value : null;
+}
+
+export function resolve_plan_month(
+  raw: string | string[] | undefined,
+  cookie: string | undefined,
+): string {
+  const explicit = explicit_plan_month(raw);
+  if (explicit) return explicit;
+  if (cookie && MONTH_RE.test(cookie)) return cookie;
+  return current_ve_month();
+}
+
+export function plan_month_href(
+  path: string,
+  params: Record<string, string | string[] | undefined>,
+  mes: string,
+): string {
+  const query = new URLSearchParams();
+  for (const [key, value] of Object.entries(params)) {
+    if (key === "mes") continue;
+    const one = Array.isArray(value) ? value[0] : value;
+    if (one) query.set(key, one);
+  }
+  query.set("mes", mes);
+  return `${path}?${query.toString()}`;
+}
+
 export function current_ve_month(): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "America/Caracas",

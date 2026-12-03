@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PlanModal } from "./plan-modal";
-import { PlanSection } from "./plan-form-ui";
+import { PLAN_SELECT_CLASS, PlanField, PlanSection } from "./plan-form-ui";
 import { OrigenBadge } from "./origen-badge";
 import { TareaViewPanel } from "./tarea-view-panel";
 import { TareaEditForm } from "./tarea-edit-form";
@@ -59,6 +59,7 @@ export function TareaFormDialog({
   preset_asignado_id = null,
   preset_ticket_id = null,
   objetivo_choices = [],
+  objetivo_locked = false,
   start_editing = false,
   tarea,
   usuarios,
@@ -78,6 +79,7 @@ export function TareaFormDialog({
   preset_asignado_id?: number | null;
   preset_ticket_id?: number | null;
   objetivo_choices?: Array<{ id: number | null; label: string }>;
+  objetivo_locked?: boolean;
   start_editing?: boolean;
   tarea: PlanTarea | null;
   usuarios: PlanUsuarioOption[];
@@ -366,24 +368,37 @@ export function TareaFormDialog({
       ) : (
         <>
           {objetivo_choices.length > 0 ? (
-            <div className="mb-4 flex flex-wrap gap-2">
-              {objetivo_choices.map((choice) => {
-                const active = objetivo_id === choice.id;
-                return (
-                  <button
-                    key={choice.label}
-                    type="button"
-                    onClick={() => set_objetivo_id(choice.id)}
-                    className={
-                      active
-                        ? "rounded-full bg-slate-900 px-3 py-1 text-xs font-semibold text-white"
-                        : "rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600"
-                    }
+            <div className="mb-4">
+              {objetivo_locked ? (
+                <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">
+                  Se crea en{" "}
+                  <span className="font-semibold">
+                    {objetivo_choices.find((choice) => choice.id === objetivo_id)
+                      ?.label ?? "Plus"}
+                  </span>
+                </p>
+              ) : (
+                <PlanField label="Objetivo" htmlFor="tar-objetivo">
+                  <select
+                    id="tar-objetivo"
+                    className={PLAN_SELECT_CLASS}
+                    value={objetivo_id == null ? "plus" : String(objetivo_id)}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      set_objetivo_id(value === "plus" ? null : Number(value));
+                    }}
                   >
-                    {choice.label}
-                  </button>
-                );
-              })}
+                    {objetivo_choices.map((choice) => (
+                      <option
+                        key={choice.label}
+                        value={choice.id == null ? "plus" : String(choice.id)}
+                      >
+                        {choice.label}
+                      </option>
+                    ))}
+                  </select>
+                </PlanField>
+              )}
             </div>
           ) : null}
         <TareaEditForm

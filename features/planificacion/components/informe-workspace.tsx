@@ -12,7 +12,6 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { PlanMonthPicker } from "./plan-month-picker";
 import { OrigenBadge } from "./origen-badge";
 import { ObjetivoVersionBadge } from "./objetivo-version-badge";
 import { PlanAssigneeStack } from "./plan-assignee-chip";
@@ -158,8 +157,6 @@ export function InformeWorkspace({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {read_only ? null : <PlanMonthPicker mes={data.mes} />}
-
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button

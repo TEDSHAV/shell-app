@@ -5,7 +5,6 @@ import { ListOrdered, Pencil, Plus, Settings, X } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { PlanMonthPicker } from "./plan-month-picker";
 import { ObjetivoCard } from "./objetivo-card";
 import { ObjetivoEditCard } from "./objetivo-edit-card";
 import { ObjetivoOrdenMini } from "./objetivo-orden-mini";
@@ -162,7 +161,6 @@ export function ObjetivosWorkspace({
               </Link>
             </Button>
           ) : null}
-          {editor.editing || sorting ? null : <PlanMonthPicker mes={mes} />}
           {can_write && editor.editing ? (
             <>
               <Button
