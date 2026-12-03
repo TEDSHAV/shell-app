@@ -110,7 +110,13 @@ export default function CalendarioServicios({ data, mostrarTipo }: { data: Calen
   const base = useMemo(() => data.eventos.filter(pasa_base), [data.eventos, filtros]); // eslint-disable-line react-hooks/exhaustive-deps
   const sin_fecha_base = useMemo(() => data.por_confirmar.filter(pasa_base), [data.por_confirmar, filtros]); // eslint-disable-line react-hooks/exhaustive-deps
   const eventos = useMemo(() => base.filter((e) => coincide_estado(e.estado, filtros.estado)), [base, filtros.estado]);
-  const sin_fecha = useMemo(() => sin_fecha_base.filter((e) => coincide_estado(e.estado, filtros.estado)), [sin_fecha_base, filtros.estado]);
+  const sin_fecha = useMemo(() => {
+    const lista = sin_fecha_base.filter((e) => coincide_estado(e.estado, filtros.estado));
+    return [...lista].sort((a, b) => {
+      const prioridad = (e: EventoCalendario) => (e.requisiciones_asignadas > 0 ? 0 : 1);
+      return prioridad(a) - prioridad(b);
+    });
+  }, [sin_fecha_base, filtros.estado]);
 
   /** Periodo visible: el mes, la semana o el día. Leyenda, contadores y tabla se calculan sobre él. */
   const domingo = sumar_dias(lunes, 6);
@@ -316,7 +322,7 @@ export default function CalendarioServicios({ data, mostrarTipo }: { data: Calen
         <section className="rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
           <h3 className="text-base font-semibold text-slate-900">Reagendadas sin fecha</h3>
           <p className="mb-3 text-xs text-slate-500">
-            No se dieron y todavía no tienen fecha, por eso no aparecen en el calendario. Su requisición queda suspendida y se reactiva sola al ponerle una fecha.
+            No se dieron y todavía no tienen fecha, por eso no aparecen en el calendario. Las que ya tienen requisición van primero.
             {data.permisos.reagendar ? <span className="hidden md:inline"> Arrastra una al calendario para darle fecha.</span> : null}
           </p>
           <div className="grid gap-2 lg:grid-cols-2">

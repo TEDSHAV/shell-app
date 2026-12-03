@@ -1041,10 +1041,29 @@ async function annotateRequisicionApproverFlags(
     row._deptHasCoordinador = false;
   }
   try {
+    const admin = await createAdminClient();
+    const sesionIds = [
+      ...new Set(
+        rows
+          .map((row) => Number(row.id_sesion))
+          .filter((id) => Number.isInteger(id) && id > 0),
+      ),
+    ];
+    if (sesionIds.length > 0) {
+      const { data: sesiones } = await admin
+        .from("osi_sesion")
+        .select("id, nro_sesion, fecha")
+        .in("id", sesionIds);
+      const porId = new Map((sesiones || []).map((row) => [row.id, row]));
+      for (const row of rows) {
+        const sesion = porId.get(Number(row.id_sesion));
+        row._nro_sesion = sesion?.nro_sesion ?? null;
+        row._fecha_sesion = sesion?.fecha ?? null;
+      }
+    }
+
     const depts = [...new Set(rows.map((row) => row.departamento).filter(Boolean))];
     if (depts.length === 0) return;
-
-    const admin = await createAdminClient();
     const { data: deptRows } = await admin
       .from("departamentos")
       .select("nombre, coordinador")

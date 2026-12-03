@@ -76,6 +76,21 @@ export async function getCalendarioMes(mes_param?: string | null): Promise<Resul
   const filas = (mes_res.data ?? []) as unknown as SesionCalendario[];
   const pendientes = (pendientes_res.data ?? []) as unknown as SesionCalendario[];
   const todas = [...filas, ...pendientes];
+  const ids_sin_fecha = [...new Set(pendientes.map((s) => s.id_sesion))];
+  const reqs_por_sesion = new Map<number, number>();
+  if (ids_sin_fecha.length > 0) {
+    const { data: reqs, error: reqs_error } = await supabase
+      .from("requisiciones")
+      .select("id_sesion")
+      .in("id_sesion", ids_sin_fecha)
+      .is("deleted_at", null);
+    if (reqs_error) console.error("Error leyendo requisiciones de sesiones sin fecha:", reqs_error);
+    for (const row of reqs ?? []) {
+      const id = Number(row.id_sesion);
+      if (!id) continue;
+      reqs_por_sesion.set(id, (reqs_por_sesion.get(id) ?? 0) + 1);
+    }
+  }
 
   // Onda 2: ciudades, comentarios, certificados, factura y OC de las OSIs visibles.
   const ciudad_ids = [...new Set(todas.map((s) => s.id_ciudad).filter((id): id is number => id != null))];
@@ -113,6 +128,7 @@ export async function getCalendarioMes(mes_param?: string | null): Promise<Resul
     factura: extras[s.id_osi]?.factura ?? null,
     ordenes_compra: extras[s.id_osi]?.ordenes_compra ?? [],
     salon: salones.get(`${s.id_osi}:${s.nro_sesion}`) ?? null,
+    requisiciones_asignadas: reqs_por_sesion.get(s.id_sesion) ?? 0,
   });
 
   const por_confirmar = pendientes.map(a_evento).sort(comparar_eventos);

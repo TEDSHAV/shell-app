@@ -32,6 +32,7 @@ import {
   show_columna_entregado,
 } from "@/lib/requisiciones-entrega";
 import { RequisicionEntregaModal } from "@/features/requisiciones/components/requisicion-entrega-modal";
+import { ReqSesionCampo } from "@/features/requisiciones/components/req-sesion-campo";
 import { SaltarCoordinadorButton } from "@/features/requisiciones/components/req-saltar-coordinador-button";
 import { RequisicionCierreModal } from "@/features/requisiciones/components/requisicion-cierre-modal";
 import {
@@ -1345,22 +1346,14 @@ export default function RequisicionView({
             </div>
           </div>
 
-          {/* Selected session (Capacitación Externa with a multi-session OSI) */}
-          {!isGeneralMode && record.id_sesion && (() => {
-            const sesiones = (osiData?.desglose_recursos_sesiones as any[] | null | undefined) || [];
-            const sesion = sesiones.find((s) => s.id_sesion === record.id_sesion);
-            if (!sesion) return null;
-            return (
-              <div className="grid grid-cols-12 border-b border-gray-300">
-                <div className="col-span-3 p-3 border-r border-gray-300 bg-gray-50 flex items-center font-bold text-sm">
-                  Sesión:
-                </div>
-                <div className="col-span-9 p-3 flex items-center font-medium text-sm">
-                  {`Sesión #${sesion.nro_sesion ?? sesion.id_sesion}${sesion.fecha ? ` — ${sesion.fecha}` : ""}`}
-                </div>
-              </div>
-            );
-          })()}
+          {!isGeneralMode ? (
+            <ReqSesionCampo
+              requisicionId={record.id}
+              idOsi={record.id_osi ?? null}
+              idSesion={record.id_sesion ?? null}
+              puedeAsignar={Boolean(canEditTramite)}
+            />
+          ) : null}
 
           <div className="grid grid-cols-12 border-b border-gray-300">
             <div className="col-span-3 p-3 border-r border-gray-300 bg-gray-50 flex items-center font-bold text-sm">
