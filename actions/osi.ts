@@ -1155,7 +1155,7 @@ export async function updateOSIStatus(
 }
 
 const OSI_SESION_SELECT_WITH_EXEC =
-  "id, id_osi, nro_sesion, fecha, hora_inicio, hora_fin, fecha_ejecutada, hora_ejecutada, ejecutada_en_fecha_planificada";
+  "id, id_osi, nro_sesion, fecha, hora_inicio, hora_fin, fecha_ejecutada, hora_ejecutada, ejecutada_en_fecha_planificada, fecha_reagendada, hora_reagendada";
 const OSI_SESION_SELECT_BASE =
   "id, id_osi, nro_sesion, fecha, hora_inicio, hora_fin";
 
@@ -1316,6 +1316,12 @@ export async function getOSISessions(osiId: number): Promise<OSISession[]> {
         ejecutada_en_fecha_planificada: exec
           ? ((exec.ejecutada_en_fecha_planificada as boolean | null) ?? null)
           : null,
+        fecha_reagendada: exec
+          ? ((exec.fecha_reagendada as string | null) ?? null)
+          : null,
+        hora_reagendada: exec
+          ? ((exec.hora_reagendada as string | null) ?? null)
+          : null,
         id_estatus: statusId,
         salon: salonBySesion.get(s.nro_sesion as number) ?? null,
       } as OSISession;
@@ -1336,7 +1342,7 @@ export async function updateSessionStatus(
 
     const { data: session, error: sessionError } = await supabase
       .from("osi_sesion")
-      .select("id_osi, fecha, hora_inicio")
+      .select("id_osi, fecha, hora_inicio, fecha_reagendada, hora_reagendada")
       .eq("id", sessionId)
       .single();
 
@@ -1358,13 +1364,23 @@ export async function updateSessionStatus(
     }
 
     if (newStatusId === EJECUTADO_ID && execution) {
+      const reagendada = (session.fecha_reagendada as string | null) ?? null;
+      const plan = (session.fecha as string | null) ?? null;
+      const pisa_reagenda = Boolean(
+        reagendada && plan && reagendada !== plan && execution.fecha_ejecutada === plan,
+      );
+      const fecha_ejecutada = pisa_reagenda ? reagendada : execution.fecha_ejecutada;
+      const hora_ejecutada = pisa_reagenda
+        ? ((session.hora_reagendada as string | null) ?? execution.hora_ejecutada)
+        : execution.hora_ejecutada;
       const { error: sesionUpdateError } = await supabase
         .from("osi_sesion")
         .update({
-          fecha_ejecutada: execution.fecha_ejecutada,
-          hora_ejecutada: execution.hora_ejecutada,
-          ejecutada_en_fecha_planificada:
-            execution.ejecutada_en_fecha_planificada,
+          fecha_ejecutada,
+          hora_ejecutada,
+          ejecutada_en_fecha_planificada: pisa_reagenda
+            ? false
+            : execution.ejecutada_en_fecha_planificada,
         })
         .eq("id", sessionId);
 

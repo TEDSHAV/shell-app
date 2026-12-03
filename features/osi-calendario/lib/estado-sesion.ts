@@ -126,6 +126,27 @@ export function empresa_y_sede(nombre: string | null): { empresa: string; sede: 
   return { empresa: nombre.slice(0, i).trim(), sede: nombre.slice(i).trim() || null };
 }
 
+/**
+ * Fecha que se propone al marcar la sesión ejecutada.
+ * Si ya está ejecutada en la fecha de la OSI pero tiene una reagenda distinta,
+ * esa ejecución está pisada: se propone la reagenda.
+ */
+export function fecha_sugerida_ejecucion(s: {
+  fecha_planificada: string;
+  fecha_reagendada?: string | null;
+  fecha_ejecutada?: string | null;
+}, hoy: string): string {
+  const de_sesion = s.fecha_reagendada || s.fecha_planificada;
+  const pisada = Boolean(
+    s.fecha_ejecutada
+    && s.fecha_reagendada
+    && s.fecha_ejecutada === s.fecha_planificada
+    && s.fecha_reagendada !== s.fecha_planificada,
+  );
+  const base = pisada || !s.fecha_ejecutada ? de_sesion : s.fecha_ejecutada;
+  return base <= hoy ? base : hoy;
+}
+
 /** Hora que se muestra: la ejecutada, la reagendada o la planificada. */
 export function hora_efectiva(s: Pick<SesionCalendario, "hora_ejecutada" | "hora_reagendada" | "hora_inicio" | "fecha_ejecutada" | "fecha_reagendada">): string | null {
   if (s.fecha_ejecutada) return s.hora_ejecutada ?? s.hora_inicio;

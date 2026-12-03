@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2 } from "lucide-react";
 
 import { registrarAccionSesion } from "../actions/sesion-accion-actions";
 import { ACCION_BOTON_PRIMARIO, ACCION_UI, TEXTO_REACTIVAR_SESION, acciones_disponibles, titulo_accion } from "../lib/acciones";
+import { fecha_sugerida_ejecucion } from "../lib/estado-sesion";
 import { fecha_larga, hora_corta, sumar_dias } from "../lib/mes-grid";
 import type { AccionSesion, EventoCalendario, PermisosSesion } from "../lib/types";
 import { MOTIVOS_CANCELACION, MOTIVOS_REAGENDA } from "../schemas";
@@ -45,7 +46,7 @@ export default function FormularioAccion({ evento, accionInicial, fechaInicial =
     set_error(null);
     set_motivo_tipo(null);
     set_motivo("");
-    set_fecha(a === "ejecutar" ? (evento.fecha_efectiva <= hoy ? evento.fecha_efectiva : hoy) : a === "reagendar" && fechaInicial ? fechaInicial : "");
+    set_fecha(a === "ejecutar" ? fecha_sugerida_ejecucion(evento, hoy) : a === "reagendar" && fechaInicial ? fechaInicial : "");
     set_hora(hhmm(evento.hora_reagendada ?? evento.hora_inicio));
   };
 
@@ -181,7 +182,7 @@ export default function FormularioAccion({ evento, accionInicial, fechaInicial =
           <>
             <span className="text-sm font-medium text-slate-800">¿Cuándo se dio?</span>
             <div className="flex flex-wrap gap-1.5">
-              {[{ t: "Hoy", f: hoy }, { t: "Ayer", f: sumar_dias(hoy, -1) }, { t: "En la fecha planificada", f: evento.fecha_planificada }]
+              {[{ t: "Hoy", f: hoy }, { t: "Ayer", f: sumar_dias(hoy, -1) }, { t: evento.fecha_reagendada ? "En la fecha reagendada" : "En la fecha planificada", f: evento.fecha_reagendada ?? evento.fecha_planificada }]
                 .filter(({ f }) => f <= hoy)
                 .map(({ t, f }) => (
                   <button key={t} type="button" onClick={() => set_fecha(f)} className={`rounded-full border px-3 py-1 text-xs font-medium ${fecha === f ? "border-emerald-600 bg-emerald-600 text-white" : "border-slate-300 text-slate-700 hover:bg-slate-50"}`}>

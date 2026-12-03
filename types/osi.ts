@@ -94,6 +94,9 @@ export interface OSISession {
   hora_fin: string | null;
   fecha_ejecutada: string | null;
   hora_ejecutada: string | null;
+  /** Última fecha a la que se movió la sesión. Si existe, es la fecha de la sesión. */
+  fecha_reagendada?: string | null;
+  hora_reagendada?: string | null;
   ejecutada_en_fecha_planificada: boolean | null;
   id_estatus: number | null;
   /** Salón de ejecución (Capacitación, estandarizado con cat_salones). */

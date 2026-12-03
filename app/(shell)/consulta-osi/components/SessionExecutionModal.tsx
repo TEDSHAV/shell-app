@@ -32,6 +32,9 @@ type DraftRow = {
   nro_sesion: number;
   plannedFecha: string;
   plannedHora: string;
+  /** Fecha en la que está la sesión: la reagenda, o la de la OSI si no se movió. */
+  fechaSesion: string;
+  horaSesion: string;
   fechaReal: string;
   horaReal: string;
 };
@@ -46,22 +49,32 @@ function to_time_input_value(value: string | null | undefined): string {
 function draft_from_sessions(sessions: OSISession[]): DraftRow[] {
   return sessions.map((session) => {
     const plannedHora = to_time_input_value(session.hora_inicio) || "00:00";
+    const horaSesion = to_time_input_value(session.hora_reagendada) || plannedHora;
+    const fechaSesion = session.fecha_reagendada || session.fecha || "";
     const executedHora = to_time_input_value(session.hora_ejecutada);
+    const ejecucionPisada = Boolean(
+      session.fecha_ejecutada
+      && session.fecha_reagendada
+      && session.fecha_ejecutada === session.fecha
+      && session.fecha_reagendada !== session.fecha,
+    );
     return {
       sessionId: session.id,
       nro_sesion: session.nro_sesion,
       plannedFecha: session.fecha ?? "",
       plannedHora,
-      fechaReal: session.fecha_ejecutada ?? session.fecha ?? "",
-      horaReal: executedHora || plannedHora,
+      fechaSesion,
+      horaSesion,
+      fechaReal: ejecucionPisada ? fechaSesion : (session.fecha_ejecutada ?? fechaSesion),
+      horaReal: ejecucionPisada ? horaSesion : (executedHora || horaSesion),
     };
   });
 }
 
 function to_confirm_items(rows: DraftRow[]): SessionExecutionConfirmItem[] {
   return rows.map((row) => {
-    const sameDate = row.fechaReal === row.plannedFecha;
-    const sameTime = row.horaReal === row.plannedHora;
+    const sameDate = row.fechaReal === row.fechaSesion;
+    const sameTime = row.horaReal === row.horaSesion;
     return {
       sessionId: row.sessionId,
       fecha_ejecutada: row.fechaReal,
@@ -119,9 +132,9 @@ export default function SessionExecutionModal({
   const handleConfirmPlanned = async () => {
     const items = rows.map((row) => ({
       sessionId: row.sessionId,
-      fecha_ejecutada: row.plannedFecha,
-      hora_ejecutada: row.plannedHora || "00:00",
-      ejecutada_en_fecha_planificada: true,
+      fecha_ejecutada: row.fechaSesion,
+      hora_ejecutada: row.horaSesion || "00:00",
+      ejecutada_en_fecha_planificada: row.fechaSesion === row.plannedFecha,
     }));
     await runConfirm(items);
   };
@@ -143,13 +156,14 @@ export default function SessionExecutionModal({
       ? "Confirmar ejecución de sesiones"
       : "Fecha planificada";
 
+  const hayReagenda = rows.some((row) => row.fechaSesion && row.fechaSesion !== row.plannedFecha);
   const plannedButtonLabel = isEdit
     ? isBulk
-      ? "Usar fechas planificadas"
-      : "Usar fecha planificada"
+      ? hayReagenda ? "Usar las fechas de la sesión" : "Usar fechas planificadas"
+      : hayReagenda ? "Usar la fecha de la sesión" : "Usar fecha planificada"
     : isBulk
-      ? "Se ejecutaron en las fechas planificadas"
-      : "Se ejecutó en la fecha planificada";
+      ? hayReagenda ? "Se ejecutaron en las fechas de la sesión" : "Se ejecutaron en las fechas planificadas"
+      : hayReagenda ? "Se ejecutó en la fecha reagendada" : "Se ejecutó en la fecha planificada";
 
   const saveButtonLabel = isEdit
     ? "Guardar cambios"
@@ -180,7 +194,10 @@ export default function SessionExecutionModal({
                     Sesión #{row.nro_sesion}
                   </p>
                   <p className="text-xs text-gray-600 mb-2">
-                    Planificada: {plannedLabel}
+                    Planificada en la OSI: {plannedLabel}
+                    {row.fechaSesion && row.fechaSesion !== row.plannedFecha
+                      ? ` · Reagendada: ${formatCalendarDayEsVe(row.fechaSesion)}`
+                      : ""}
                   </p>
                   <div className="grid grid-cols-2 gap-2">
                     <label className="text-xs text-gray-600">
