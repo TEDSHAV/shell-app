@@ -3,6 +3,13 @@
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { formatDate } from "@/lib/utils";
 import type { RequisicionFormData } from "@/types/requisiciones";
 import { es_clase_con_osi, type ClasePedido } from "../../lib/req-destino";
@@ -30,6 +37,8 @@ export function ReqAltaCabecera({
   on_fecha,
   on_prioridad,
   on_solicitante,
+  departamentos = [],
+  on_departamento,
 }: {
   form: RequisicionFormData;
   clase: ClasePedido;
@@ -37,6 +46,8 @@ export function ReqAltaCabecera({
   on_fecha?: (value: string) => void;
   on_prioridad?: (value: RequisicionFormData["prioridad"]) => void;
   on_solicitante?: (value: string) => void;
+  departamentos?: { id: number | null; nombre: string; gerencia: string }[];
+  on_departamento?: (nombre: string, gerencia: string) => void;
 }) {
   const edit = modo === "editar";
   const show_osi = es_clase_con_osi(clase);
@@ -91,7 +102,28 @@ export function ReqAltaCabecera({
           <span className="text-sm font-bold">Departamento:</span>
         </div>
         <div className="col-span-3 flex items-center p-3 font-medium uppercase">
-          {form.departamento || "-"}
+          {edit && departamentos.length > 1 && on_departamento ? (
+            <Select
+              value={form.departamento}
+              onValueChange={(nombre: string) => {
+                const hit = departamentos.find((row) => row.nombre === nombre);
+                on_departamento(nombre, hit?.gerencia || "");
+              }}
+            >
+              <SelectTrigger className="h-8 border-none px-0 text-sm font-medium uppercase focus:ring-0">
+                <SelectValue placeholder="Departamento" />
+              </SelectTrigger>
+              <SelectContent>
+                {departamentos.map((row) => (
+                  <SelectItem key={row.nombre} value={row.nombre}>
+                    {row.nombre}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          ) : (
+            form.departamento || "-"
+          )}
         </div>
       </div>
 

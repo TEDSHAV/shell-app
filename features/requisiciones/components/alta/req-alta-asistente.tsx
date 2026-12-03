@@ -58,6 +58,7 @@ type ReqAltaAsistenteProps = {
   userData: { nombre_apellido?: string; departamento?: number | null } | null;
   userDept: string;
   userGerencia: string;
+  departamentos?: { id: number | null; nombre: string; gerencia: string }[];
   osiSessions: Array<{
     id: number;
     id_osi: number;
@@ -81,6 +82,7 @@ export function ReqAltaAsistente({
   userData,
   userDept,
   userGerencia,
+  departamentos = [],
   osiSessions,
   facilitators = [],
   banks = [],
@@ -373,7 +375,11 @@ export function ReqAltaAsistente({
             cajon={cajon}
             form={form}
             on_form={setForm}
-            id_departamento={Number(userData?.departamento) || null}
+            id_departamento={
+              departamentos.find((row) => row.nombre === form.departamento)?.id ??
+              (Number(userData?.departamento) || null)
+            }
+            departamentos={departamentos}
             deposito_stock={
               restock?.deposito ?? deposito_stock_from_clase(clase, ambito)
             }

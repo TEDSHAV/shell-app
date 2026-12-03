@@ -14,7 +14,7 @@ import {
   REQ_GESTION_PROCESS,
 } from "@/lib/requisiciones-slugs";
 
-export type DeptCatalogRow = { nombre: string; gerencia: string | null };
+export type DeptCatalogRow = { id?: number; nombre: string; gerencia: string | null };
 
 export type DeptKey =
   | "administracion"

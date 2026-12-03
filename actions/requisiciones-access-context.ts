@@ -93,7 +93,7 @@ const get_departamento_catalog = cache(async (): Promise<DeptCatalogRow[]> => {
   const admin = await createAdminClient();
   const { data, error } = await admin
     .from("departamentos")
-    .select("nombre, gerencia")
+    .select("id, nombre, gerencia")
     .eq("esta_activo", true);
   if (error) {
     console.error("[get_departamento_catalog]", error);
@@ -234,10 +234,14 @@ export async function user_covers_lider_dept(deptName: string | null | undefined
 
 export async function list_request_departments() {
   const access = await getRequisicionAccess();
-  return access.request_depts.map((nombre) => ({
-    nombre,
-    gerencia: access.catalog.find((row) => row.nombre === nombre)?.gerencia || "",
-  }));
+  return access.request_depts.map((nombre) => {
+    const hit = access.catalog.find((row) => row.nombre === nombre);
+    return {
+      id: hit?.id ?? null,
+      nombre,
+      gerencia: hit?.gerencia || "",
+    };
+  });
 }
 
 /** Catálogo completo (activos) para reasignar departamento en trámite Admin. */

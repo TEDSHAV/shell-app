@@ -905,7 +905,7 @@ export const apps: AppConfig[] = [
     embedMode: "native",
     groupId: "procesos-de-apoyo",
     headerGroupId: "utilidades",
-    headerLabel: "Administración",
+    headerLabel: "Mis Requisiciones",
     headerHref: "/requisiciones",
     dashboardOrder: 1,
     navLinks: [

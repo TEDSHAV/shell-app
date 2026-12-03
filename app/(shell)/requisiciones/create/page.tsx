@@ -7,10 +7,6 @@ import {
 } from "@/actions/requisiciones";
 import { get_catalogo_pedido_item_action } from "@/actions/req-lineas";
 import { list_request_departments } from "@/actions/requisiciones-access-context";
-import {
-  dept_key_for_app,
-  dept_matches_key,
-} from "@/lib/requisiciones-dept-context";
 import { puede_ver_trazabilidad } from "@/features/requisiciones/actions/req-trazabilidad";
 import { ReqAltaAsistente } from "@/features/requisiciones/components/alta/req-alta-asistente";
 import type { ReqDeposito } from "@/features/requisiciones/lib/req-stock-types";
@@ -29,7 +25,7 @@ export default async function CreateRequisicionPage({
     abastecer?: string;
   }>;
 }) {
-  const { from, item, deposito, abastecer } = await searchParams;
+  const { item, deposito, abastecer } = await searchParams;
   const item_id = Number(item || 0);
   const deposito_ok: ReqDeposito | null =
     deposito === "departamento" ||
@@ -48,14 +44,23 @@ export default async function CreateRequisicionPage({
     puede_ver_trazabilidad(),
   ]);
 
-  const fromKey = dept_key_for_app(from || "");
-  const lockedDept = fromKey
-    ? allowedDepts.find((row) => dept_matches_key(row.nombre, fromKey)) || null
-    : null;
-  const userDept =
-    lockedDept?.nombre || userData?.departamentos?.nombre || "";
+  const homeName = userData?.departamentos?.nombre || "";
+  const homeInList = allowedDepts.find(
+    (row) => row.nombre.trim().toLowerCase() === homeName.trim().toLowerCase(),
+  );
+  const userDept = homeInList?.nombre || homeName;
   const userGerencia =
-    lockedDept?.gerencia || userData?.departamentos?.gerencia || "";
+    homeInList?.gerencia || userData?.departamentos?.gerencia || "";
+  const departamentos = homeInList || !userDept
+    ? allowedDepts
+    : [
+        {
+          id: userData?.departamento ?? null,
+          nombre: userDept,
+          gerencia: userGerencia,
+        },
+        ...allowedDepts,
+      ];
 
   return (
     <div className="p-4 sm:p-8">
@@ -70,6 +75,7 @@ export default async function CreateRequisicionPage({
         userData={userData}
         userDept={userDept}
         userGerencia={userGerencia}
+        departamentos={departamentos}
         osiSessions={osiSessions || []}
         facilitators={facilitators || []}
         banks={banks || []}

@@ -189,7 +189,7 @@ export const AppBreadcrumb = () => {
 
     // When referencing the app root, use the application's proper display name
     if (currentApp && href === currentApp.basePath) {
-      label = currentApp.headerLabel ?? currentApp.name;
+      label = currentApp.name;
     } else if (currentApp) {
       const allLinks: NavLink[] = [];
       currentApp.navLinks.forEach((item) => {
