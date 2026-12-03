@@ -8,7 +8,7 @@ import { getOSIExtras } from "@/actions/osi-extras";
 import { getUserPermissionsByApp } from "@/actions/apps";
 import { has_permission_slug } from "@/lib/ted-slugs";
 import { OSI_FACTURAR, OSI_SESION_CANCELAR, OSI_SESION_EJECUTAR, OSI_SESION_REAGENDAR } from "@/lib/osi-slugs";
-import { comparar_eventos, estado_sesion, ESTATUS_REAGENDADO } from "../lib/estado-sesion";
+import { comparar_eventos, estado_sesion, ESTATUS_EJECUTADO, ESTATUS_REAGENDADO } from "../lib/estado-sesion";
 import { es_en_sha } from "../lib/en-sha";
 import { hoy_caracas, normalizar_mes, rango_grilla } from "../lib/mes-grid";
 import type { CalendarioMesData, EventoCalendario, PermisosSesion, ReagendaHistorial, SesionCalendario } from "../lib/types";
@@ -95,7 +95,8 @@ export async function getCalendarioMes(mes_param?: string | null): Promise<Resul
   // Onda 2: ciudades, comentarios, certificados, factura y OC de las OSIs visibles.
   const ciudad_ids = [...new Set(todas.map((s) => s.id_ciudad).filter((id): id is number => id != null))];
   const osis = [...new Map(todas.map((s) => [s.id_osi, { id_osi: s.id_osi, nro_osi: s.nro_osi }])).values()];
-  const [ciudades_res, comentarios, extras, salones_res] = await Promise.all([
+  const ids_osi = osis.map((o) => o.id_osi);
+  const [ciudades_res, comentarios, extras, salones_res, avance_res] = await Promise.all([
     ciudad_ids.length
       ? supabase.from("cat_ciudades").select("id, nombre_ciudad").in("id", ciudad_ids)
       : Promise.resolve({ data: [] as Array<{ id: number; nombre_ciudad: string }> }),
@@ -103,9 +104,18 @@ export async function getCalendarioMes(mes_param?: string | null): Promise<Resul
     getOSIExtras(osis),
     // Salón de cada sesión (lo elige Capacitación; estandarizado contra cat_salones).
     osis.length
-      ? supabase.rpc("fn_osi_salones", { p_osi_ids: osis.map((o) => o.id_osi) })
+      ? supabase.rpc("fn_osi_salones", { p_osi_ids: ids_osi })
       : Promise.resolve({ data: [] as Array<{ id_osi: number; nro_sesion: number; salon: string | null }> }),
+    ids_osi.length
+      ? supabase.from("v_osi_sesion_calendario").select("id_osi, fecha_ejecutada, id_estatus_sesion").in("id_osi", ids_osi).limit(5000)
+      : Promise.resolve({ data: [] as Array<{ id_osi: number; fecha_ejecutada: string | null; id_estatus_sesion: number | null }>, error: null }),
   ]);
+  if (avance_res.error) console.error("Error leyendo el avance de las OSI:", avance_res.error);
+  const ejecutadas_por_osi = new Map<number, number>();
+  for (const row of avance_res.data ?? []) {
+    if (!row.fecha_ejecutada && row.id_estatus_sesion !== ESTATUS_EJECUTADO) continue;
+    ejecutadas_por_osi.set(row.id_osi, (ejecutadas_por_osi.get(row.id_osi) ?? 0) + 1);
+  }
   const salones = new Map(
     ((salones_res.data ?? []) as Array<{ id_osi: number; nro_sesion: number; salon: string | null }>).map((r) => [
       `${r.id_osi}:${r.nro_sesion}`,
@@ -129,6 +139,7 @@ export async function getCalendarioMes(mes_param?: string | null): Promise<Resul
     ordenes_compra: extras[s.id_osi]?.ordenes_compra ?? [],
     salon: salones.get(`${s.id_osi}:${s.nro_sesion}`) ?? null,
     requisiciones_asignadas: reqs_por_sesion.get(s.id_sesion) ?? 0,
+    sesiones_ejecutadas: ejecutadas_por_osi.get(s.id_osi) ?? 0,
   });
 
   const por_confirmar = pendientes.map(a_evento).sort(comparar_eventos);
