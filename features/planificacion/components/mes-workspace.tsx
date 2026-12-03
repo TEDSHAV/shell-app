@@ -18,6 +18,7 @@ import {
   columnas_objetivo,
   filtrar_tareas,
   inicio_vecino,
+  reubicar_tareas,
   objetivos_de_personas,
   personas_del_mes,
 } from "../lib/mes-board";
@@ -53,6 +54,8 @@ export function MesWorkspace({
   const { selected: assignees, set_people } = useMesFiltro();
   const [nueva, set_nueva] = useState<Nueva | null>(null);
   const [colgar, set_colgar] = useState<Colgar | null>(null);
+  const [puestos, set_puestos] = useState<Record<number, number | null>>({});
+  const [aviso, set_aviso] = useState<string | null>(null);
   const [link_for, set_link_for] = useState<number | null>(null);
   const [editing, set_editing] = useState<PlanTarea | null>(() =>
     find_tarea(objetivos, sueltas, open_tarea_id),
@@ -74,6 +77,24 @@ export function MesWorkspace({
     set_people(people);
     return () => set_people([]);
   }, [people, set_people]);
+  useEffect(() => {
+    set_puestos((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const [key, destino] of Object.entries(prev)) {
+        const id = Number(key);
+        const objetivo = objetivos.find((item) =>
+          item.tareas.some((tarea) => tarea.id === id),
+        );
+        const en_suelta = sueltas.some((tarea) => tarea.id === id);
+        const actual = objetivo ? objetivo.id : en_suelta ? null : undefined;
+        if (actual === undefined || actual !== destino) continue;
+        delete next[id];
+        changed = true;
+      }
+      return changed ? next : prev;
+    });
+  }, [objetivos, sueltas]);
   const objetivos_visibles = useMemo(
     () => objetivos_de_personas(objetivos, assignees),
     [objetivos, assignees],
@@ -82,23 +103,19 @@ export function MesWorkspace({
     () => filtrar_tareas(sueltas, assignees),
     [sueltas, assignees],
   );
-  const objetivos_board = useMemo(
-    () =>
-      colgar
-        ? objetivos_visibles.map((item) => ({
-            ...item,
-            tareas: item.tareas.filter((tarea) => tarea.id !== colgar.id),
-          }))
-        : objetivos_visibles,
-    [colgar, objetivos_visibles],
-  );
-  const sueltas_board = useMemo(
-    () =>
-      colgar
-        ? sueltas_visibles.filter((tarea) => tarea.id !== colgar.id)
-        : sueltas_visibles,
-    [colgar, sueltas_visibles],
-  );
+  const tablero = useMemo(() => {
+    const ubicadas = reubicar_tareas(objetivos_visibles, sueltas_visibles, puestos);
+    if (!colgar) return ubicadas;
+    return {
+      objetivos: ubicadas.objetivos.map((item) => ({
+        ...item,
+        tareas: item.tareas.filter((tarea) => tarea.id !== colgar.id),
+      })),
+      sueltas: ubicadas.sueltas.filter((tarea) => tarea.id !== colgar.id),
+    };
+  }, [colgar, objetivos_visibles, puestos, sueltas_visibles]);
+  const objetivos_board = tablero.objetivos;
+  const sueltas_board = tablero.sueltas;
   const max_start = Math.max(0, objetivos_visibles.length - page_size);
   const start = Math.min(start_state, max_start);
   const all_modulos = useMemo(() => modulos_of(plan_apps), [plan_apps]);
@@ -128,15 +145,51 @@ export function MesWorkspace({
     );
   }
 
+  function anunciar(texto: string) {
+    set_aviso(texto);
+    window.setTimeout(() => {
+      set_aviso((actual) => (actual === texto ? null : actual));
+    }, 3200);
+  }
+
+  function guardar_puesto(tarea_id: number, objetivo_id: number | null, titulo: string) {
+    set_puestos((prev) => ({ ...prev, [tarea_id]: objetivo_id }));
+    set_colgar((actual) => (actual?.id === tarea_id ? null : actual));
+    anunciar(
+      objetivo_id == null
+        ? `«${titulo}» quedó en Plus`
+        : `«${titulo}» quedó en su objetivo`,
+    );
+    void vincular_tarea_objetivo(tarea_id, objetivo_id).then((result) => {
+      if (!result.ok) {
+        set_puestos((prev) => {
+          const next = { ...prev };
+          delete next[tarea_id];
+          return next;
+        });
+        anunciar(result.error);
+        return;
+      }
+      refresh();
+    });
+  }
+
+  function titulo_de(tarea_id: number): string {
+    if (colgar?.id === tarea_id) return colgar.titulo;
+    for (const item of objetivos) {
+      const found = item.tareas.find((tarea) => tarea.id === tarea_id);
+      if (found) return found.titulo;
+    }
+    return sueltas.find((tarea) => tarea.id === tarea_id)?.titulo ?? "La tarea";
+  }
+
   function mover_tarea(tarea_id: number, objetivo_id: number | null) {
-    void vincular_tarea_objetivo(tarea_id, objetivo_id).then(refresh);
+    guardar_puesto(tarea_id, objetivo_id, titulo_de(tarea_id));
   }
 
   function colocar_tarea(objetivo_id: number | null) {
     if (!colgar) return;
-    const tarea_id = colgar.id;
-    set_colgar(null);
-    void vincular_tarea_objetivo(tarea_id, objetivo_id).then(refresh);
+    guardar_puesto(colgar.id, objetivo_id, colgar.titulo);
   }
 
   function focus_objetivo(index: number) {
@@ -325,6 +378,12 @@ export function MesWorkspace({
             refresh();
           }}
         />
+      ) : null}
+
+      {aviso ? (
+        <p className="fixed bottom-6 left-1/2 z-50 -translate-x-1/2 rounded-full bg-fuchsia-700 px-4 py-2 text-sm font-semibold text-white shadow-lg">
+          {aviso}
+        </p>
       ) : null}
 
       {link_for && can_write ? (

@@ -19,6 +19,7 @@ export function MesColgarTarjeta({
         draggable
         onDragStart={(event) => {
           event.dataTransfer.setData(PLAN_TAREA_DRAG_MIME, String(tarea_id));
+          event.dataTransfer.setData("text/plain", String(tarea_id));
           event.dataTransfer.effectAllowed = "move";
           on_drag_start();
         }}

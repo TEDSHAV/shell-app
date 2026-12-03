@@ -243,8 +243,10 @@ function Column({
       onDrop={(event) => {
         event.preventDefault();
         on_over(null);
-        const raw = event.dataTransfer.getData(PLAN_TAREA_DRAG_MIME);
-        const tarea_id = Number(raw);
+        const raw =
+          event.dataTransfer.getData(PLAN_TAREA_DRAG_MIME) ||
+          event.dataTransfer.getData("text/plain");
+        const tarea_id = Number(raw) || dragging_id || 0;
         if (!Number.isInteger(tarea_id) || tarea_id <= 0) return;
         on_place(column, tarea_id);
       }}

@@ -57,6 +57,7 @@ export function TedTicketsInbox({
   const [open, set_open] = useState<TicketRow | null>(null);
   const [placing, set_placing] = useState<TicketRow | null>(null);
   const [respuesta, set_respuesta] = useState("");
+  const [decision, set_decision] = useState<"cerrado" | "no_procede" | null>(null);
   const [error, set_error] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -83,6 +84,13 @@ export function TedTicketsInbox({
 
   function refresh() {
     router.refresh();
+  }
+
+  function abrir(ticket: TicketRow) {
+    set_open(ticket);
+    set_respuesta(ticket.respuesta ?? "");
+    set_decision(null);
+    set_error(null);
   }
 
   function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>) {
@@ -154,11 +162,7 @@ export function TedTicketsInbox({
             ticket={ticket}
             viewer="inbox"
             as="button"
-            onClick={() => {
-              set_open(ticket);
-              set_respuesta(ticket.respuesta ?? "");
-              set_error(null);
-            }}
+            onClick={() => abrir(ticket)}
           />
         ))}
         {filtered.some(is_answered) ? (
@@ -173,11 +177,7 @@ export function TedTicketsInbox({
             viewer="inbox"
             struck
             as="button"
-            onClick={() => {
-              set_open(ticket);
-              set_respuesta(ticket.respuesta ?? "");
-              set_error(null);
-            }}
+            onClick={() => abrir(ticket)}
           />
         ))}
         {filtered.length === 0 ? (
@@ -221,42 +221,55 @@ export function TedTicketsInbox({
               </p>
             )}
             {open.source !== "plan" && !is_answered(open) ? (
-              <div className="mt-4 space-y-2">
-                <Label>Respuesta al solicitante</Label>
-                <Textarea
-                  value={respuesta}
-                  onChange={(e) => set_respuesta(e.target.value)}
-                  rows={4}
-                />
-                <div className="flex flex-wrap gap-2">
-                  <Button
-                    type="button"
-                    disabled={pending}
-                    onClick={() =>
-                      run(() =>
-                        reply_ticket({
-                          ticket_id: open.id,
-                          estado: "cerrado",
-                          respuesta,
-                        }),
-                      )
-                    }
-                  >
+              decision ? (
+                <div className="mt-4 space-y-2">
+                  <Label>
+                    {decision === "cerrado"
+                      ? "Qué le decimos al solicitante al cerrarlo"
+                      : "Qué le decimos al solicitante: no procede"}
+                  </Label>
+                  <Textarea
+                    value={respuesta}
+                    onChange={(event) => set_respuesta(event.target.value)}
+                    rows={4}
+                    autoFocus
+                  />
+                  <div className="flex flex-wrap gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      disabled={pending}
+                      onClick={() => set_decision(null)}
+                    >
+                      Volver
+                    </Button>
+                    <Button
+                      type="button"
+                      disabled={pending}
+                      onClick={() =>
+                        run(() =>
+                          reply_ticket({
+                            ticket_id: open.id,
+                            estado: decision,
+                            respuesta,
+                          }),
+                        )
+                      }
+                    >
+                      {decision === "cerrado" ? "Cerrar y avisar" : "Marcar no procede"}
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button type="button" disabled={pending} onClick={() => set_decision("cerrado")}>
                     Cerrar
                   </Button>
                   <Button
                     type="button"
                     variant="outline"
                     disabled={pending}
-                    onClick={() =>
-                      run(() =>
-                        reply_ticket({
-                          ticket_id: open.id,
-                          estado: "no_procede",
-                          respuesta,
-                        }),
-                      )
-                    }
+                    onClick={() => set_decision("no_procede")}
                   >
                     No procede
                   </Button>
@@ -272,7 +285,7 @@ export function TedTicketsInbox({
                     Al mes
                   </Button>
                 </div>
-              </div>
+              )
             ) : null}
             {open.eventos.length > 0 ? (
               <ul className="mt-4 space-y-1 border-t pt-3 text-xs text-slate-500">

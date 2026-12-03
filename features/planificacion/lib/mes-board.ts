@@ -34,6 +34,39 @@ export function objetivos_de_personas(
   });
 }
 
+export function reubicar_tareas(
+  objetivos: PlanObjetivoCover[],
+  sueltas: PlanTarea[],
+  puestos: Record<number, number | null>,
+): { objetivos: PlanObjetivoCover[]; sueltas: PlanTarea[] } {
+  const ids = Object.keys(puestos);
+  if (ids.length === 0) return { objetivos, sueltas };
+  const moved = new Map<number, PlanTarea>();
+  const next_objetivos = objetivos.map((item) => ({
+    ...item,
+    tareas: item.tareas.filter((tarea) => {
+      if (!(tarea.id in puestos)) return true;
+      moved.set(tarea.id, { ...tarea, objetivo_id: puestos[tarea.id] ?? null });
+      return false;
+    }),
+  }));
+  const next_sueltas = sueltas.filter((tarea) => {
+    if (!(tarea.id in puestos)) return true;
+    moved.set(tarea.id, { ...tarea, objetivo_id: puestos[tarea.id] ?? null });
+    return false;
+  });
+  for (const [id, tarea] of moved) {
+    const destino = puestos[id];
+    if (destino == null) {
+      next_sueltas.unshift(tarea);
+      continue;
+    }
+    const objetivo = next_objetivos.find((item) => item.id === destino);
+    objetivo?.tareas.unshift(tarea);
+  }
+  return { objetivos: next_objetivos, sueltas: next_sueltas };
+}
+
 export function filtrar_tareas(tareas: PlanTarea[], ids: number[]): PlanTarea[] {
   return tareas.filter((tarea) => tarea_de_asignado(tarea, ids));
 }
