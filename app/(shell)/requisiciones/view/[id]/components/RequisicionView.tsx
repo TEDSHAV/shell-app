@@ -680,6 +680,15 @@ export default function RequisicionView({
     }
   };
 
+  const recordParaPdf = {
+    ...record,
+    banco: editBanco,
+    nro_cuenta: editNroCuenta,
+    telefono_facilitador: editTelefono,
+    cedula_facilitador: editCedula,
+    rif_facilitador: editRif,
+  };
+
   const handlePrintPdf = async () => {
     setIsGeneratingPdf(true);
     try {
@@ -687,7 +696,7 @@ export default function RequisicionView({
       const { default: RequisicionPdfDocument } = await import("./RequisicionPdfDocument");
       const blob = await pdf(
         <RequisicionPdfDocument
-          record={record}
+          record={recordParaPdf}
           isCapacitacion={isCapacitacion}
           isGeneralMode={isGeneralMode}
           osiFixedItems={osiFixedItems}
@@ -735,7 +744,7 @@ export default function RequisicionView({
       const { default: RequisicionPdfDocument } = await import("./RequisicionPdfDocument");
       const blob = await pdf(
         <RequisicionPdfDocument
-          record={record}
+          record={recordParaPdf}
           isCapacitacion={isCapacitacion}
           isGeneralMode={isGeneralMode}
           osiFixedItems={osiFixedItems}
@@ -2056,6 +2065,9 @@ export default function RequisicionView({
                   className="w-full px-2 py-1 text-xs border border-gray-300 rounded font-medium focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
                   <option value="">Seleccionar banco...</option>
+                  {editBanco && !banks.some((bank) => bank.nombre === editBanco) ? (
+                    <option value={editBanco}>{editBanco}</option>
+                  ) : null}
                   {banks.map((bank) => (
                     <option key={bank.id} value={bank.nombre}>{bank.nombre}</option>
                   ))}
