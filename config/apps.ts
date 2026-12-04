@@ -137,6 +137,12 @@ const cursosAbiertosNavGroup: NavGroup = {
       requiredPermissions: ["cursos-abiertos:access"],
     },
     {
+      label: "Plantillas de costos",
+      path: "/cursos-abiertos/plantillas",
+      icon: FileStack,
+      requiredPermissions: ["cursos-abiertos:access"],
+    },
+    {
       label: "Nuevo curso",
       path: "/cursos-abiertos/new",
       icon: FilePlus2,
