@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { CubrirWorkspace } from "./cubrir-workspace";
 import { MesCalendario } from "./mes-calendario";
 import { MesKanban } from "./mes-kanban";
+import { MesPendientes } from "./mes-pendientes";
 import { MesObjetivosRail } from "./mes-objetivos-rail";
 import { useMesFiltro } from "./mes-filtro";
 import { PlanMesBadge } from "./plan-mes-badge";
@@ -240,9 +241,7 @@ export function MesWorkspace({
       </div>
 
       {unpublished_hidden ? (
-        <p className="rounded-2xl border border-dashed border-amber-200 bg-amber-50/60 px-6 py-12 text-center text-sm text-amber-800">
-          Gerencia aún no emitió el plan de este mes.
-        </p>
+        <MesPendientes tareas={sueltas_visibles} on_open={set_editing} />
       ) : (
         <div
           className={cn(
