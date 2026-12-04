@@ -120,6 +120,22 @@ export function PersistentAppFrame({ appId }: PersistentAppFrameProps) {
     setIsLoadingActive(!activeIsLoaded);
   }, [activeIsLoaded]);
 
+  // Salvaguarda: si el evento `load` del iframe ocurrió antes de hidratar React
+  // (frecuente en layouts async como /marketing), evita que el overlay bloquee la vista.
+  useEffect(() => {
+    if (activeIsLoaded || !activeFrame) return;
+    const srcToClear = activeFrame.initialSrc;
+    const timer = window.setTimeout(() => {
+      setLoadedSrcs((prev) => {
+        if (prev.has(srcToClear)) return prev;
+        const next = new Set(prev);
+        next.add(srcToClear);
+        return next;
+      });
+    }, 3500);
+    return () => window.clearTimeout(timer);
+  }, [activeIsLoaded, activeFrame]);
+
   const handleFrameLoad = useCallback(
     (initialSrc: string) => {
       setLoadedSrcs((prev) => {

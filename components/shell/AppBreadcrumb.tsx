@@ -81,6 +81,11 @@ const SEGMENT_LABELS: Record<string, string> = {
   admin: "Gestión",
   "verificar-cedula": "Verificar Cédula",
   visitantes: "Control de Visitantes",
+  "cursos-abiertos": "Cursos abiertos",
+  plantillas: "Plantillas",
+  new: "Nuevo",
+  revision: "Revisión",
+  historial: "Historial",
 };
 
 function isNavGroup(item: NavLink | NavGroup): item is NavGroup {
