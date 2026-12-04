@@ -39,7 +39,17 @@ export const ticket_promote_schema = z.object({
   trimestre: z.enum(PLAN_TRIMESTRES).nullable().optional(),
 });
 
+export const ticket_requested_at_schema = z.object({
+  ticket_id: z.number().int().positive(),
+  source: z.enum(["nativo", "plan"]).default("nativo"),
+  created_at: z
+    .string()
+    .trim()
+    .refine((value) => !Number.isNaN(Date.parse(value)), "Fecha y hora inválidas."),
+});
+
 export type TicketCreateInput = z.infer<typeof ticket_create_schema>;
 export type TicketReplyInput = z.infer<typeof ticket_reply_schema>;
 export type TicketAssignInput = z.infer<typeof ticket_assign_schema>;
 export type TicketPromoteInput = z.infer<typeof ticket_promote_schema>;
+export type TicketRequestedAtInput = z.infer<typeof ticket_requested_at_schema>;

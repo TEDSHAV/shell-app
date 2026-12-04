@@ -9,7 +9,9 @@ import {
   ticket_create_schema,
   ticket_promote_schema,
   ticket_reply_schema,
+  ticket_requested_at_schema,
 } from "../schemas";
+import { format_ve_datetime } from "@/lib/date-range";
 import { createAdminClient } from "@/lib/supabase/server";
 import { notify_ticket_created } from "../lib/ticket-notify";
 import {
@@ -94,6 +96,8 @@ function revalidate_tickets() {
   revalidatePath("/ted/planificacion");
   revalidatePath("/ted/planificacion/tickets");
   revalidatePath("/ted/planificacion/tareas");
+  revalidatePath("/ted/planificacion/mes");
+  revalidatePath("/ted/planificacion/objetivos");
 }
 
 export async function link_ticket_to_tarea(
@@ -480,4 +484,68 @@ export async function promote_ticket(raw: unknown) {
   );
   revalidate_tickets();
   return { ok: true as const };
+}
+
+export async function update_ticket_requested_at(raw: unknown) {
+  const parsed = ticket_requested_at_schema.safeParse(raw);
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: parsed.error.issues[0]?.message ?? "Fecha y hora inválidas.",
+    };
+  }
+  const gate = await require_ted_plan_context();
+  if (!gate.ok) return gate;
+  const { supabase, user_id } = gate.ctx;
+  const iso = new Date(parsed.data.created_at).toISOString();
+
+  if (parsed.data.source === "plan") {
+    const { error } = await supabase
+      .from("ted_plan_tareas" as never)
+      .update({ created_at: iso } as never)
+      .eq("id", parsed.data.ticket_id)
+      .eq("origen", "TICKET");
+    if (error) {
+      return {
+        ok: false as const,
+        error: "No se pudo actualizar la fecha del ticket.",
+      };
+    }
+    revalidate_tickets();
+    return { ok: true as const, created_at: iso };
+  }
+
+  const { data: updated, error } = await supabase
+    .from("ted_plan_tickets" as never)
+    .update({ created_at: iso } as never)
+    .eq("id", parsed.data.ticket_id)
+    .select("tarea_id")
+    .maybeSingle();
+  if (error || !updated) {
+    return {
+      ok: false as const,
+      error: "No se pudo actualizar la fecha del ticket.",
+    };
+  }
+
+  const tarea_id = Number(
+    (updated as { tarea_id?: number | null } | null)?.tarea_id ?? 0,
+  );
+  await Promise.all([
+    tarea_id > 0
+      ? supabase
+          .from("ted_plan_tareas" as never)
+          .update({ created_at: iso } as never)
+          .eq("id", tarea_id)
+      : Promise.resolve(),
+    add_evento(
+      supabase,
+      parsed.data.ticket_id,
+      null,
+      `Fecha de solicitud ajustada a ${format_ve_datetime(iso)}`,
+      user_id,
+    ),
+  ]);
+  revalidate_tickets();
+  return { ok: true as const, created_at: iso };
 }

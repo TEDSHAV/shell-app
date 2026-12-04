@@ -1,6 +1,7 @@
 "use client";
 
 import { useMemo, useState, useTransition } from "react";
+import { CalendarClock } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
@@ -11,7 +12,10 @@ import type {
   PlanObjetivo,
   PlanUsuarioOption,
 } from "@/features/planificacion/lib/types";
-import { reply_ticket } from "../actions/ticket-actions";
+import {
+  reply_ticket,
+  update_ticket_requested_at,
+} from "../actions/ticket-actions";
 import { ESTADO_LABEL, PRIORIDAD_LABEL } from "../lib/labels";
 import { ticket_people_meta } from "../lib/ticket-display";
 import type { TicketEstado, TicketPrioridad, TicketRow } from "../lib/types";
@@ -19,8 +23,13 @@ import { TicketListCard } from "./ticket-list-card";
 import { TicketOnBehalfBadge } from "./ticket-on-behalf-badge";
 import { TimeFilterControl } from "@/components/time-filter-control";
 import { SortControl } from "@/components/sort-control";
-import { format_ve_datetime } from "@/lib/date-range";
-import { compare_time, type TimeOrder } from "@/lib/date-range";
+import {
+  compare_time,
+  format_ve_datetime,
+  to_ve_datetime_local,
+  ve_datetime_local_to_iso,
+  type TimeOrder,
+} from "@/lib/date-range";
 import {
   DEFAULT_TIME_FILTER,
   stamp_for_date_field,
@@ -58,6 +67,8 @@ export function TedTicketsInbox({
   const [placing, set_placing] = useState<TicketRow | null>(null);
   const [respuesta, set_respuesta] = useState("");
   const [decision, set_decision] = useState<"cerrado" | "no_procede" | null>(null);
+  const [editing_time, set_editing_time] = useState(false);
+  const [requested_at_input, set_requested_at_input] = useState("");
   const [error, set_error] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -90,7 +101,39 @@ export function TedTicketsInbox({
     set_open(ticket);
     set_respuesta(ticket.respuesta ?? "");
     set_decision(null);
+    set_editing_time(false);
+    set_requested_at_input(to_ve_datetime_local(ticket.created_at));
     set_error(null);
+  }
+
+  function save_requested_at() {
+    if (!open) return;
+    const iso = ve_datetime_local_to_iso(requested_at_input);
+    if (!iso) {
+      set_error("Indica una fecha y hora válidas.");
+      return;
+    }
+    const target = open;
+    start(async () => {
+      set_error(null);
+      const result = await update_ticket_requested_at({
+        ticket_id: target.id,
+        source: target.source ?? "nativo",
+        created_at: iso,
+      });
+      if (!result.ok) {
+        set_error(result.error);
+        return;
+      }
+      set_open((current) =>
+        current && current.id === target.id && (current.source ?? "nativo") === (target.source ?? "nativo")
+          ? { ...current, created_at: result.created_at }
+          : current,
+      );
+      set_requested_at_input(to_ve_datetime_local(result.created_at));
+      set_editing_time(false);
+      refresh();
+    });
   }
 
   function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>) {
@@ -203,10 +246,69 @@ export function TedTicketsInbox({
             <p className="text-[15px] font-semibold text-slate-800">
               {open.app_nombre}
             </p>
-            <p className="text-xs text-slate-500">
-              {ticket_people_meta(open, "inbox")}
-              {open.created_at ? ` · ${format_ve_datetime(open.created_at)}` : ""}
-            </p>
+            <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-slate-500">
+              <span>
+                {ticket_people_meta(open, "inbox")}
+                {open.created_at ? ` · ${format_ve_datetime(open.created_at)}` : ""}
+              </span>
+              {!editing_time ? (
+                <button
+                  type="button"
+                  disabled={pending}
+                  onClick={() => {
+                    set_requested_at_input(to_ve_datetime_local(open.created_at));
+                    set_editing_time(true);
+                    set_error(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium text-violet-700 transition hover:bg-violet-50 disabled:opacity-50"
+                >
+                  <CalendarClock className="h-3.5 w-3.5" />
+                  Editar fecha/hora
+                </button>
+              ) : null}
+            </div>
+            {editing_time ? (
+              <div className="mt-2.5 rounded-xl border border-violet-200 bg-violet-50/50 p-3">
+                <Label
+                  htmlFor="ticket-requested-at"
+                  className="text-xs font-semibold text-slate-700"
+                >
+                  Fecha y hora de solicitud (hora VE)
+                </Label>
+                <div className="mt-1.5 flex flex-wrap items-center gap-2">
+                  <input
+                    id="ticket-requested-at"
+                    type="datetime-local"
+                    value={requested_at_input}
+                    onChange={(event) => set_requested_at_input(event.target.value)}
+                    disabled={pending}
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-xs text-slate-900 shadow-sm focus:border-violet-400 focus:outline-none"
+                  />
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={pending || !requested_at_input}
+                    onClick={save_requested_at}
+                    className="h-9 bg-violet-600 text-xs text-white hover:bg-violet-500"
+                  >
+                    {pending ? "Guardando…" : "Guardar"}
+                  </Button>
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => {
+                      set_editing_time(false);
+                      set_error(null);
+                    }}
+                    className="h-9 text-xs"
+                  >
+                    Cancelar
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             <p className="text-xs font-semibold text-violet-700">
               {open.modulo_nombre}
             </p>

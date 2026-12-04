@@ -2,7 +2,15 @@ export type TimeOrder = "newest" | "oldest";
 
 export function to_day(value: string | null | undefined): string | null {
   if (!value) return null;
-  const text = value.trim().slice(0, 10);
+  const trimmed = value.trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) return trimmed;
+  const parsed = new Date(trimmed);
+  if (!Number.isNaN(parsed.getTime())) {
+    return new Intl.DateTimeFormat("en-CA", {
+      timeZone: "America/Caracas",
+    }).format(parsed);
+  }
+  const text = trimmed.slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(text)) return null;
   return text;
 }
@@ -55,4 +63,39 @@ export function format_ve_datetime(iso: string | null | undefined): string {
     hour: "2-digit",
     minute: "2-digit",
   }).format(stamp);
+}
+
+export function to_ve_datetime_local(iso: string | null | undefined): string {
+  if (!iso) return "";
+  const stamp = new Date(iso);
+  if (Number.isNaN(stamp.getTime())) return "";
+  const parts = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "America/Caracas",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(stamp);
+  const get = (type: Intl.DateTimeFormatPartTypes) =>
+    parts.find((part) => part.type === type)?.value ?? "";
+  const year = get("year");
+  const month = get("month");
+  const day = get("day");
+  const hour = get("hour");
+  const minute = get("minute");
+  if (!year || !month || !day || !hour || !minute) return "";
+  return `${year}-${month}-${day}T${hour}:${minute}`;
+}
+
+export function ve_datetime_local_to_iso(local: string): string | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?$/.exec(
+    local.trim(),
+  );
+  if (!match) return null;
+  const [, y, mo, d, h, mi, s = "00"] = match;
+  const stamp = new Date(`${y}-${mo}-${d}T${h}:${mi}:${s}-04:00`);
+  if (Number.isNaN(stamp.getTime())) return null;
+  return stamp.toISOString();
 }
