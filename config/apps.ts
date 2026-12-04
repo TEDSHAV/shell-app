@@ -125,6 +125,38 @@ const administracionDashboardLink: NavLink = {
   icon: LayoutDashboard,
 };
 
+const cursosAbiertosNavGroup: NavGroup = {
+  groupLabel: "Cursos abiertos",
+  icon: GraduationCap,
+  collapsible: "always",
+  links: [
+    {
+      label: "Cursos abiertos",
+      path: "/cursos-abiertos",
+      icon: GraduationCap,
+      requiredPermissions: ["cursos-abiertos:access"],
+    },
+    {
+      label: "Plantillas de costos",
+      path: "/cursos-abiertos/plantillas",
+      icon: FileStack,
+      requiredPermissions: ["cursos-abiertos:access"],
+    },
+    {
+      label: "Nuevo curso",
+      path: "/cursos-abiertos/new",
+      icon: FilePlus2,
+      requiredPermissions: ["cursos-abiertos:manage"],
+    },
+    {
+      label: "Nueva plantilla",
+      path: "/cursos-abiertos/plantillas/new",
+      icon: BookOpen,
+      requiredPermissions: ["cursos-abiertos:manage"],
+    },
+  ],
+};
+
 const administracionNavGroup: NavGroup = {
   groupLabel: "Compras",
   icon: ClipboardList,
@@ -555,6 +587,7 @@ export const apps: AppConfig[] = [
           },
         ],
       },
+      cursosAbiertosNavGroup,
       {
         groupLabel: "Configuración",
         icon: Settings,
@@ -838,6 +871,7 @@ export const apps: AppConfig[] = [
           },
         ],
       },
+      cursosAbiertosNavGroup,
       {
         groupLabel: "Reporte",
         links: [
