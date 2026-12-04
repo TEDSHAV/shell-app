@@ -12,9 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { InformeObjetivoCard } from "./informe-objetivo-card";
 import { OrigenBadge } from "./origen-badge";
-import { ObjetivoVersionBadge } from "./objetivo-version-badge";
-import { PlanAssigneeStack } from "./plan-assignee-chip";
 import { InformeAnalisisFormView } from "./informe-analisis-form";
 import { InformeTareaViewDialog } from "./informe-tarea-view-dialog";
 import { download_informe_pdf } from "../lib/informe-pdf";
@@ -362,71 +361,25 @@ export function InformeWorkspace({
           </p>
         ) : (
           objetivos.map((objetivo) => (
-            <article
+            <InformeObjetivoCard
               key={objetivo.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <h3 className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
-                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-violet-100 px-1.5 text-xs font-bold tabular-nums text-violet-800">
-                      {objetivo.orden}
-                    </span>
-                    {objetivo.titulo}
-                    <ObjetivoVersionBadge objetivo={objetivo} />
-                  </h3>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    {format_month_label(objetivo.fecha_inicio.slice(0, 7))}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1.5">
-                  <span className="text-2xl font-bold tabular-nums">
-                    {objetivo.avance}%
-                  </span>
-                  <PlanAssigneeStack people={objetivo.responsables} max={4} />
-                </div>
-              </div>
-              {objetivo.tareas.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-400">
-                  Sin tareas colgadas.
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-1.5">
-                  {objetivo.tareas.map((tarea) => (
-                    <li key={tarea.id}>
-                      <button
-                        type="button"
-                        className="flex w-full flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                        onClick={() => {
-                          if (abrir_en_mes) {
-                            router.push(
-                              `/ted/planificacion/mes?mes=${data.mes}&tarea=${tarea.id}`,
-                            );
-                            return;
-                          }
-                          set_view_tarea({
-                            tarea: {
-                              ...tarea,
-                              objetivo_titulo:
-                                tarea.objetivo_titulo ?? objetivo.titulo,
-                            },
-                            app_nombre: objetivo.app_nombre,
-                          });
-                        }}
-                      >
-                        <span className="min-w-0 flex-1 font-medium">
-                          {tarea.titulo}
-                        </span>
-                        <OrigenBadge origen={tarea.origen} />
-                        <span className="text-xs font-semibold tabular-nums text-slate-500">
-                          {tarea.avance}%
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </article>
+              objetivo={objetivo}
+              on_open={(tarea) => {
+                if (abrir_en_mes) {
+                  router.push(
+                    `/ted/planificacion/mes?mes=${data.mes}&tarea=${tarea.id}`,
+                  );
+                  return;
+                }
+                set_view_tarea({
+                  tarea: {
+                    ...tarea,
+                    objetivo_titulo: tarea.objetivo_titulo ?? objetivo.titulo,
+                  },
+                  app_nombre: objetivo.app_nombre,
+                });
+              }}
+            />
           ))
         )}
       </section>
