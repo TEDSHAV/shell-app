@@ -26,8 +26,6 @@ type DraftObjetivo = {
 
 type DraftPlus = { origen: PlanOrigen };
 
-const REQ = new Set<PlanOrigen>(["REQUERIMIENTO", "USUARIO"]);
-
 export function empty_analisis_form(): InformeAnalisisForm {
   return {
     version: 1,
@@ -49,7 +47,7 @@ export function build_analisis_form_draft(
   const no_cumplidos = objetivos.filter((o) => !is_informe_objetivo_cumplido(o));
 
   const extras_t = plus.filter((p) => p.origen === "TICKET").length;
-  const extras_r = plus.filter((p) => REQ.has(p.origen)).length;
+  const extras_r = plus.filter((p) => p.origen !== "TICKET").length;
   const adicionales = extras_t + extras_r;
   const total_base = objetivos.length + adicionales;
   const total_cumplidos = cumplidos.length + adicionales;

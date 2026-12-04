@@ -18,16 +18,21 @@ import {
 } from "../lib/informe-excel-workbook";
 import type { InformeMonth } from "../lib/informe-types";
 
-async function load_year_informes(anio: number): Promise<InformeMonth[]> {
-  const months: InformeMonth[] = [];
-  for (const mm of MONTH_KEYS) {
-    const mes = `${anio}-${mm}`;
-    const loaded = await load_informe_month(mes, {
-      unpublished_objetivos: "include",
-    });
-    if (loaded.ok) months.push(loaded.data);
-  }
-  return months;
+async function load_year_informes(
+  anio: number,
+  max_mes: string,
+): Promise<InformeMonth[]> {
+  const keys = MONTH_KEYS.map((mm) => `${anio}-${mm}`).filter(
+    (mes) => mes <= max_mes,
+  );
+  const results = await Promise.all(
+    keys.map((mes) =>
+      load_informe_month(mes, {
+        unpublished_objetivos: "include",
+      }),
+    ),
+  );
+  return results.flatMap((loaded) => (loaded.ok ? [loaded.data] : []));
 }
 
 type AdminClient = Awaited<
@@ -84,16 +89,15 @@ export async function export_informe_excel_sig(
   if (!gate.ok) return gate;
   const mes = parse_plan_month(mes_raw);
   const anio = year_from_mes(mes);
-  const months = await load_year_informes(anio);
+  const [months, reportado_por] = await Promise.all([
+    load_year_informes(anio, mes),
+    reporter_name(gate.ctx.supabase, gate.ctx.user_id),
+  ]);
   const scope: FiTedReportScope = {
     kind: "sig",
     label: "Indicador general SIG",
   };
-  const rows = build_fi_ted_year_rows(months, scope, anio);
-  const reportado_por = await reporter_name(
-    gate.ctx.supabase,
-    gate.ctx.user_id,
-  );
+  const rows = build_fi_ted_year_rows(months, scope, anio, mes);
   try {
     const buffer = await build_fi_ted_sig_workbook({
       anio,
@@ -118,8 +122,11 @@ export async function export_informe_excel_kpi(
   if (!gate.ok) return gate;
   const mes = parse_plan_month(mes_raw);
   const anio = year_from_mes(mes);
-  const months = await load_year_informes(anio);
-  const usuarios = await load_ted_usuarios(gate.ctx.supabase);
+  const [months, usuarios, reportado_por] = await Promise.all([
+    load_year_informes(anio, mes),
+    load_ted_usuarios(gate.ctx.supabase),
+    reporter_name(gate.ctx.supabase, gate.ctx.user_id),
+  ]);
   if (usuarios.length === 0) {
     return {
       ok: false,
@@ -129,12 +136,8 @@ export async function export_informe_excel_kpi(
   const scopes = scopes_for_kpi_usuarios(usuarios, months);
   const users = scopes.map((scope) => ({
     label: scope.label,
-    rows: build_fi_ted_year_rows(months, scope, anio),
+    rows: build_fi_ted_year_rows(months, scope, anio, mes),
   }));
-  const reportado_por = await reporter_name(
-    gate.ctx.supabase,
-    gate.ctx.user_id,
-  );
   try {
     const buffer = await build_fi_ted_comparativo_workbook({
       anio,

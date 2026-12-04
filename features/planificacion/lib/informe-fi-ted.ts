@@ -1,5 +1,5 @@
 import type { InformeMonth, InformePlusItem } from "./informe-types";
-import type { PlanObjetivoCover, PlanOrigen, PlanUsuarioOption } from "./types";
+import type { PlanObjetivoCover, PlanUsuarioOption } from "./types";
 import {
   is_informe_objetivo_cumplido,
   is_prisma_ene_sep_month,
@@ -9,8 +9,6 @@ import {
   format_analisis_for_display,
   parse_analisis_texto,
 } from "./informe-analisis";
-
-const REQ_ORIGINS = new Set<PlanOrigen>(["REQUERIMIENTO", "USUARIO"]);
 
 export const FI_TED_META = 0.9;
 
@@ -83,7 +81,7 @@ function count_extras_ticket(plus: InformePlusItem[]): number {
 }
 
 function count_extras_req(plus: InformePlusItem[]): number {
-  return plus.filter((p) => REQ_ORIGINS.has(p.origen)).length;
+  return plus.filter((p) => p.origen !== "TICKET").length;
 }
 
 function compute_cumplimiento(
@@ -171,10 +169,24 @@ export function build_fi_ted_year_rows(
   months: InformeMonth[],
   scope: FiTedReportScope,
   anio: number,
+  max_mes?: string,
 ): FiTedMonthRow[] {
   const by_mes = new Map(months.map((m) => [m.mes, m]));
   return MONTH_KEYS.map((mm, idx) => {
     const key = `${anio}-${mm}`;
+    if (max_mes && key > max_mes) {
+      return {
+        mes_key: key,
+        mes_label: MONTH_LABELS_ES[idx],
+        objetivos_cumplidos: 0,
+        objetivos_planteados: 0,
+        extras_ticket: 0,
+        extras_requerimiento: 0,
+        meta: FI_TED_META,
+        cumplimiento: null,
+        observaciones: "",
+      };
+    }
     const data = by_mes.get(key);
     if (!data) {
       return {
