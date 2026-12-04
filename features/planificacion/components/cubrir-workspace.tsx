@@ -108,9 +108,9 @@ export function CubrirWorkspace({
       ) : null}
 
       {unpublished_hidden ? (
-        <p className="rounded-2xl border border-dashed border-amber-200 bg-amber-50/60 px-6 py-12 text-center text-sm text-amber-800">
-          Gerencia aún no emitió el plan de este mes. Cuando lo emita, aparecen
-          aquí los objetivos para cubrir.
+        <p className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+          El plan de este mes todavía no está emitido. Abajo quedan las tareas
+          pendientes.
         </p>
       ) : visibles.length === 0 ? (
         <p className="rounded-2xl border border-dashed border-slate-200 bg-white px-6 py-12 text-center text-sm text-slate-400">
@@ -310,6 +310,9 @@ function CoverTaskRow({
         onClick={on_open}
       >
         <p className="text-sm font-medium text-slate-800">{tarea.titulo}</p>
+        {tarea.objetivo_titulo ? (
+          <p className="text-xs text-violet-700">{tarea.objetivo_titulo}</p>
+        ) : null}
         <div className="mt-1 flex flex-wrap items-center gap-2">
           <OrigenBadge origen={tarea.origen} />
           <span className="text-[11px] font-semibold tabular-nums text-slate-500">
