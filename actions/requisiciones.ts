@@ -1041,10 +1041,29 @@ async function annotateRequisicionApproverFlags(
     row._deptHasCoordinador = false;
   }
   try {
+    const admin = await createAdminClient();
+    const sesionIds = [
+      ...new Set(
+        rows
+          .map((row) => Number(row.id_sesion))
+          .filter((id) => Number.isInteger(id) && id > 0),
+      ),
+    ];
+    if (sesionIds.length > 0) {
+      const { data: sesiones } = await admin
+        .from("osi_sesion")
+        .select("id, nro_sesion, fecha")
+        .in("id", sesionIds);
+      const porId = new Map((sesiones || []).map((row) => [row.id, row]));
+      for (const row of rows) {
+        const sesion = porId.get(Number(row.id_sesion));
+        row._nro_sesion = sesion?.nro_sesion ?? null;
+        row._fecha_sesion = sesion?.fecha ?? null;
+      }
+    }
+
     const depts = [...new Set(rows.map((row) => row.departamento).filter(Boolean))];
     if (depts.length === 0) return;
-
-    const admin = await createAdminClient();
     const { data: deptRows } = await admin
       .from("departamentos")
       .select("nombre, coordinador")
@@ -2467,16 +2486,25 @@ export async function updateFacilitadorBankingDetails(
   }
 
   const facilitadorId = requisicion.cod_facilitador;
+  const banco = updates.banco.trim();
+  const nroCuenta = updates.nro_cuenta.trim();
+  const telefono = updates.telefono_facilitador.trim();
+  const cedula = updates.cedula_facilitador.trim();
+  // facilitadores.rif es único. El vacío ya lo usa otro facilitador;
+  // NULL sí puede repetirse, el texto "" no.
+  const rif = updates.rif_facilitador.trim() || null;
+  // datos_bancarios.nro_cuenta es varchar(25). La requisición guarda el texto completo.
+  const nroCuentaMaestro = nroCuenta.replace(/\D/g, "").slice(0, 20) || nroCuenta.slice(0, 25);
 
   // 1. Update the requisiciones snapshot
   const { error: snapshotError } = await supabase
     .from("requisiciones")
     .update({
-      banco: updates.banco,
-      nro_cuenta: updates.nro_cuenta,
-      telefono_facilitador: updates.telefono_facilitador,
-      cedula_facilitador: updates.cedula_facilitador,
-      rif_facilitador: updates.rif_facilitador,
+      banco,
+      nro_cuenta: nroCuenta,
+      telefono_facilitador: telefono,
+      cedula_facilitador: cedula,
+      rif_facilitador: rif,
     })
     .eq("id", requisicionId);
 
@@ -2490,38 +2518,48 @@ export async function updateFacilitadorBankingDetails(
     const { error: facError } = await supabase
       .from("facilitadores")
       .update({
-        cedula: updates.cedula_facilitador,
-        rif: updates.rif_facilitador,
-        telefono: updates.telefono_facilitador,
+        cedula: cedula || null,
+        rif,
+        telefono: telefono || null,
         fecha_actualizacion: new Date().toISOString(),
       })
       .eq("id", facilitadorId);
 
     if (facError) {
       console.error("Error updating facilitadores table:", facError);
-      throw new Error("Error al actualizar los datos del facilitador.");
+      // La requisición ya quedó guardada. El índice único de RIF no debe
+      // hacer parecer que los datos del pago se perdieron.
+      revalidatePath(`/requisiciones/view/${requisicionId}`);
+      return { success: true };
     }
 
     // 3. Update or insert the principal datos_bancarios record
-    const { data: existingBank } = await supabase
+    const { data: existingBank, error: existingBankError } = await supabase
       .from("datos_bancarios")
       .select("id")
       .eq("id_facilitador", facilitadorId)
       .eq("es_principal", true)
-      .single();
+      .maybeSingle();
+
+    if (existingBankError) {
+      console.error("Error reading datos_bancarios:", existingBankError);
+      revalidatePath(`/requisiciones/view/${requisicionId}`);
+      return { success: true };
+    }
 
     if (existingBank) {
       const { error: bankError } = await supabase
         .from("datos_bancarios")
         .update({
-          banco: updates.banco,
-          nro_cuenta: updates.nro_cuenta,
+          banco: banco || null,
+          nro_cuenta: nroCuentaMaestro || null,
         })
         .eq("id", existingBank.id);
 
       if (bankError) {
         console.error("Error updating datos_bancarios:", bankError);
-        throw new Error("Error al actualizar los datos bancarios.");
+        revalidatePath(`/requisiciones/view/${requisicionId}`);
+        return { success: true };
       }
     } else {
       // No principal banking record exists — create one
@@ -2529,18 +2567,19 @@ export async function updateFacilitadorBankingDetails(
         .from("datos_bancarios")
         .insert({
           id_facilitador: facilitadorId,
-          banco: updates.banco,
-          nro_cuenta: updates.nro_cuenta,
+          banco: banco || null,
+          nro_cuenta: nroCuentaMaestro || null,
           es_principal: true,
-          cedula_titular: updates.cedula_facilitador,
+          cedula_titular: cedula ? cedula.slice(0, 20) : null,
           nombre_titular: null,
           tipo_cuenta: null,
-          telefono_pago_movil: updates.telefono_facilitador,
+          telefono_pago_movil: telefono ? telefono.slice(0, 50) : null,
         });
 
       if (bankInsertError) {
         console.error("Error inserting datos_bancarios:", bankInsertError);
-        throw new Error("Error al crear los datos bancarios.");
+        revalidatePath(`/requisiciones/view/${requisicionId}`);
+        return { success: true };
       }
     }
   }

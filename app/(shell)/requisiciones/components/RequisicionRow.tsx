@@ -257,6 +257,13 @@ export default function RequisicionRow({
         ) : (
           record.v_osi_lista?.nro_osi || "-"
         )}
+        {!isInterna && (record.id_osi || record.requisiciones_osis?.length) ? (
+          <span className={`block text-[10px] font-medium ${record._nro_sesion ? "text-slate-500" : "text-amber-700"}`}>
+            {record._nro_sesion
+              ? `Sesión ${record._nro_sesion}${record._fecha_sesion ? ` · ${String(record._fecha_sesion).slice(0, 10)}` : ""}`
+              : "Sin sesión"}
+          </span>
+        ) : null}
       </td>
       <td className="px-4 py-4 whitespace-nowrap text-sm text-gray-900">
         {record.solicitante || "-"}

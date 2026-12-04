@@ -6,6 +6,7 @@ import {
   getOsiNumbersForLookup,
 } from "@/actions/requisiciones";
 import { getRequisicionAccess } from "@/actions/requisiciones-access-context";
+import { puede_ver_trazabilidad } from "@/features/requisiciones/actions/req-trazabilidad";
 import { is_requisicion_manual_tester } from "@/lib/requisiciones-dept-context";
 import { createAdminClient } from "@/lib/supabase/server";
 import RequisicionesTable from "../components/RequisicionesTable";
@@ -35,11 +36,12 @@ export default async function GestionRequisicionesPage() {
     redirect("/requisiciones");
   }
 
-  const [records, osiPairs, access, enSellos] = await Promise.all([
+  const [records, osiPairs, access, enSellos, ve_trazabilidad] = await Promise.all([
     getGestionRequisiciones(),
     getOsiNumbersForLookup(),
     getRequisicionAccess(),
     contar_en_sellos(),
+    puede_ver_trazabilidad(),
   ]);
 
   const osiLookup = new Map<number, string>();
@@ -56,10 +58,15 @@ export default async function GestionRequisicionesPage() {
           Gestión de Requisiciones
         </h1>
         <p className="mt-1 text-sm text-gray-600">
-          Listado de todas las requisiciones recibidas por Administración.{" "}
-          <Link href="/requisiciones/trazabilidad" className="font-medium text-blue-700 underline">
-            Ver trazabilidad del dinero
-          </Link>
+          Listado de todas las requisiciones recibidas por Administración.
+          {ve_trazabilidad ? (
+            <>
+              {" "}
+              <Link href="/requisiciones/trazabilidad" className="font-medium text-blue-700 underline">
+                Ver trazabilidad del dinero
+              </Link>
+            </>
+          ) : null}
         </p>
       </div>
 

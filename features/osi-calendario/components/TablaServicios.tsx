@@ -56,7 +56,7 @@ function Sesiones({ sesiones, onSelect }: { sesiones: EventoCalendario[]; onSele
 
 function Avance({ sesiones }: { sesiones: EventoCalendario[] }) {
   const total = Math.max(1, sesiones[0].total_sesiones);
-  const ejecutadas = sesiones.filter((s) => s.estado === "ejecutada").length;
+  const ejecutadas = sesiones[0].sesiones_ejecutadas;
   return (
     <div className="flex items-center gap-2">
       <div className="h-1.5 w-full max-w-[6rem] overflow-hidden rounded-full bg-slate-100">

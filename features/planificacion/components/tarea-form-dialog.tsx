@@ -3,7 +3,7 @@
 import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { PlanModal } from "./plan-modal";
-import { PlanSection } from "./plan-form-ui";
+import { PLAN_SELECT_CLASS, PlanField, PlanSection } from "./plan-form-ui";
 import { OrigenBadge } from "./origen-badge";
 import { TareaViewPanel } from "./tarea-view-panel";
 import { TareaEditForm } from "./tarea-edit-form";
@@ -53,11 +53,21 @@ export function TareaFormDialog({
   preset_app_id,
   preset_modulo_id,
   preset_objetivo_id = null,
+  preset_titulo = "",
+  preset_descripcion = "",
+  preset_origen = null,
+  preset_asignado_id = null,
+  preset_ticket_id = null,
+  objetivo_choices = [],
+  objetivo_locked = false,
+  defer_objetivo = false,
+  start_editing = false,
   tarea,
   usuarios,
   view_only = false,
   onClose,
   onSaved,
+  onCreated,
 }: {
   open: boolean;
   apps: PlanApp[];
@@ -65,14 +75,24 @@ export function TareaFormDialog({
   preset_app_id: number | null;
   preset_modulo_id: number | null;
   preset_objetivo_id?: number | null;
+  preset_titulo?: string;
+  preset_descripcion?: string;
+  preset_origen?: PlanTarea["origen"] | null;
+  preset_asignado_id?: number | null;
+  preset_ticket_id?: number | null;
+  objetivo_choices?: Array<{ id: number | null; label: string }>;
+  objetivo_locked?: boolean;
+  defer_objetivo?: boolean;
+  start_editing?: boolean;
   tarea: PlanTarea | null;
   usuarios: PlanUsuarioOption[];
   view_only?: boolean;
   onClose: () => void;
   onSaved: () => void;
+  onCreated?: (tarea: { id: number; titulo: string }) => void;
 }) {
   const [mode, set_mode] = useState<"ver" | "editar" | "completar">(
-    tarea ? "ver" : "editar",
+    tarea && !start_editing ? "ver" : "editar",
   );
   const [app_ids, set_app_ids] = useState(() =>
     seed_app_ids(apps, all_modulos, preset_app_id, preset_modulo_id, tarea),
@@ -85,14 +105,16 @@ export function TareaFormDialog({
         : [],
   );
   const [nuevo_modulo, set_nuevo_modulo] = useState("");
-  const [titulo, set_titulo] = useState(tarea?.titulo ?? "");
+  const [titulo, set_titulo] = useState(tarea?.titulo ?? preset_titulo);
   const [descripcion, set_descripcion] = useState(
-    hydrate_descripcion(tarea?.descripcion, tarea?.checklist),
+    tarea
+      ? hydrate_descripcion(tarea.descripcion, tarea.checklist)
+      : preset_descripcion,
   );
   const [origen, set_origen] = useState(
-    tarea?.origen ?? default_new_origen(),
+    tarea?.origen ?? preset_origen ?? default_new_origen(),
   );
-  const [objetivo_id] = useState(
+  const [objetivo_id, set_objetivo_id] = useState<number | null>(
     tarea?.objetivo_id ?? preset_objetivo_id ?? null,
   );
   const [no_solicitada, set_no_solicitada] = useState(
@@ -123,7 +145,11 @@ export function TareaFormDialog({
   );
   const [asignado_ids, set_asignado_ids] = useState<number[]>(
     tarea?.asignados?.map((person) => person.usuario_id) ??
-      (tarea?.asignado_id ? [tarea.asignado_id] : []),
+      (tarea?.asignado_id
+        ? [tarea.asignado_id]
+        : preset_asignado_id
+          ? [preset_asignado_id]
+          : []),
   );
   const [sync_avance, set_sync_avance] = useState(
     Boolean(tarea?.sync_avance_checklist),
@@ -178,13 +204,15 @@ export function TareaFormDialog({
       asignado_ids,
       sync_avance_checklist: sync_avance,
       checklist: tarea?.checklist ?? [],
-      objetivo_id,
+      objetivo_id: defer_objetivo ? null : objetivo_id,
+      ticket_id: tarea ? null : preset_ticket_id,
     });
     set_saving(false);
     if (!result.ok) {
       set_error(result.error);
       return;
     }
+    if (!tarea && defer_objetivo) onCreated?.({ id: result.id, titulo });
     onSaved();
     onClose();
   }
@@ -343,6 +371,46 @@ export function TareaFormDialog({
           {error ? <p className="text-sm text-red-600">{error}</p> : null}
         </PlanSection>
       ) : (
+        <>
+          {defer_objetivo ? (
+            <p className="mb-4 rounded-xl bg-slate-50 px-3 py-2 text-sm text-slate-600">
+              Al guardarla, la arrastras al objetivo donde va a colgar. Si no
+              cuelga de ninguno, suéltala en Plus.
+            </p>
+          ) : objetivo_choices.length > 0 ? (
+            <div className="mb-4">
+              {objetivo_locked ? (
+                <p className="rounded-xl bg-violet-50 px-3 py-2 text-sm text-violet-900">
+                  Se crea en{" "}
+                  <span className="font-semibold">
+                    {objetivo_choices.find((choice) => choice.id === objetivo_id)
+                      ?.label ?? "Plus"}
+                  </span>
+                </p>
+              ) : (
+                <PlanField label="Objetivo" htmlFor="tar-objetivo">
+                  <select
+                    id="tar-objetivo"
+                    className={PLAN_SELECT_CLASS}
+                    value={objetivo_id == null ? "plus" : String(objetivo_id)}
+                    onChange={(event) => {
+                      const value = event.target.value;
+                      set_objetivo_id(value === "plus" ? null : Number(value));
+                    }}
+                  >
+                    {objetivo_choices.map((choice) => (
+                      <option
+                        key={choice.label}
+                        value={choice.id == null ? "plus" : String(choice.id)}
+                      >
+                        {choice.label}
+                      </option>
+                    ))}
+                  </select>
+                </PlanField>
+              )}
+            </div>
+          ) : null}
         <TareaEditForm
           apps={apps}
           all_modulos={all_modulos}
@@ -380,6 +448,7 @@ export function TareaFormDialog({
           on_asignados={set_asignado_ids}
           on_sync_avance={set_sync_avance}
         />
+        </>
       )}
     </PlanModal>
   );

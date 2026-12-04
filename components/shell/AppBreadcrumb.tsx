@@ -51,8 +51,12 @@ const SEGMENT_LABELS: Record<string, string> = {
   ted: "TED",
   planificacion: "Planificación",
   objetivos: "Objetivos",
-  cubrir: "Cubrir",
-  informe: "Informe",
+  cubrir: "Mes",
+  mes: "Mes",
+  informe: "Cierre",
+  cierre: "Cierre",
+  estructura: "Apps y pendientes",
+  tickets: "Bandeja",
   notificaciones: "Notificaciones",
   usuarios: "Por usuario",
   create: "Nueva",
@@ -185,7 +189,7 @@ export const AppBreadcrumb = () => {
 
     // When referencing the app root, use the application's proper display name
     if (currentApp && href === currentApp.basePath) {
-      label = currentApp.headerLabel ?? currentApp.name;
+      label = currentApp.name;
     } else if (currentApp) {
       const allLinks: NavLink[] = [];
       currentApp.navLinks.forEach((item) => {

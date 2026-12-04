@@ -2,13 +2,18 @@
 
 import { usePathname, useRouter } from "next/navigation";
 import { ChevronLeft, ChevronRight } from "lucide-react";
-import { format_month_label, shift_month } from "../lib/plan-month";
+import {
+  format_month_label,
+  PLAN_MES_COOKIE,
+  shift_month,
+} from "../lib/plan-month";
 
 export function PlanMonthPicker({ mes }: { mes: string }) {
   const router = useRouter();
   const pathname = usePathname();
 
   function go(next: string) {
+    document.cookie = `${PLAN_MES_COOKIE}=${next}; Path=/; Max-Age=2592000; SameSite=Lax`;
     router.push(`${pathname}?mes=${next}`);
   }
 

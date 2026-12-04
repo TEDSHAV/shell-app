@@ -65,6 +65,10 @@ export interface EventoCalendario extends SesionCalendario {
   ordenes_compra: string[];
   /** Salón donde se dicta la sesión (Capacitación); null si no se registró. */
   salon: string | null;
+  /** Requisiciones no borradas cuya sesión es esta. Incluye las ya procesadas. */
+  requisiciones_asignadas: number;
+  /** Sesiones ejecutadas de toda la OSI, también las de otros meses. */
+  sesiones_ejecutadas: number;
 }
 
 export interface ReagendaHistorial {

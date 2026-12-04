@@ -45,6 +45,7 @@ export function ReqAltaPasoCreacion({
   deposito_stock = "departamento",
   facilitators = [],
   banks = [],
+  departamentos = [],
 }: {
   clase: ClasePedido;
   ambito: CatalogAmbitoPedido;
@@ -70,6 +71,7 @@ export function ReqAltaPasoCreacion({
   deposito_stock?: ReqDeposito;
   facilitators?: FacilitadorOpcion[];
   banks?: BancoOpcion[];
+  departamentos?: { id: number | null; nombre: string; gerencia: string }[];
 }) {
   // Depto → solo almacén departamental. Reponer servicio → solo ejecución Cap/ST.
   const show_stock =
@@ -113,6 +115,18 @@ export function ReqAltaPasoCreacion({
           on_fecha={(value) => on_form({ ...form, fecha_solicitud: value })}
           on_prioridad={(value) => on_form({ ...form, prioridad: value })}
           on_solicitante={(value) => on_form({ ...form, solicitante: value })}
+          departamentos={departamentos}
+          on_departamento={(nombre, gerencia) =>
+            on_form({
+              ...form,
+              departamento: nombre,
+              gerencia_solicitante: gerencia || form.gerencia_solicitante,
+              selectedOSIs: [],
+              osi_fixed_items: [],
+              id_sesion: null,
+              selectedSesion: null,
+            })
+          }
         />
         <ReqAltaTablaDetalles
           modo="editar"

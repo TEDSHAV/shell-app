@@ -199,12 +199,12 @@ export default function EventoDetalle({ evento, mes, hoy, permisos, pasoInicial 
                       <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-violet-500" />
                       <div>
                         <p className="text-xs text-slate-500">Reagenda {i + 1}{r.motivo_tipo ? ` · ${r.motivo_tipo}` : ""}</p>
-                        <p className="text-sm font-medium capitalize text-slate-900">{r.fecha_hasta ? fecha_larga(r.fecha_hasta) : "Sin fecha todavía"}</p>
-                        {r.motivo && r.motivo !== r.motivo_tipo ? <p className="text-xs text-slate-500">{r.motivo}</p> : null}
+                        <p className="text-sm font-medium capitalize text-slate-900">{r.fecha_hasta ? fecha_larga(r.fecha_hasta) : "Sin fecha"}</p>
+                        {r.motivo && r.motivo !== r.motivo_tipo && !r.motivo.startsWith("Reagendada desde el cambio de estatus") ? <p className="text-xs text-slate-500">{r.motivo}</p> : null}
                       </div>
                     </li>
                   ))}
-                {evento.fecha_ejecutada ? <Linea titulo="Ejecutada" fecha={evento.fecha_ejecutada} hora={evento.hora_ejecutada} punto="bg-emerald-500" /> : null}
+                {evento.fecha_ejecutada && evento.estado === "ejecutada" ? <Linea titulo="Ejecutada" fecha={evento.fecha_ejecutada} hora={evento.hora_ejecutada} punto="bg-emerald-500" /> : null}
                 {evento.estado === "cancelada" ? (
                   <li className="flex items-start gap-3">
                     <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-rose-500" />

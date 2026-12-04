@@ -78,6 +78,7 @@ export const tarea_schema = z.object({
   asignado_id: z.number().int().positive().nullable().optional(),
   asignado_ids: z.array(z.number().int().positive()).optional(),
   objetivo_id: z.number().int().positive().nullable().optional(),
+  ticket_id: z.number().int().positive().nullable().optional(),
   checklist: z
     .array(
       z.object({

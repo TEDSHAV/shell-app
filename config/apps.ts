@@ -410,6 +410,12 @@ export const apps: AppConfig[] = [
             icon: KeyRound,
             requiredPermissions: ["clientes:cuentas:manage"],
           },
+          {
+            label: "Historial de Asignación de Facilitadores",
+            path: "/registro-correos",
+            href: "/capacitacion/dashboard/capacitacion/registro-correos",
+            icon: Mail,
+          },
         ],
       },
       {
@@ -748,6 +754,19 @@ export const apps: AppConfig[] = [
         ],
       },
       {
+        groupLabel: "ADMINISTRACIÓN",
+        department: "negocios",
+        links: [
+          {
+            label: "Trazabilidad del dinero",
+            path: "/trazabilidad",
+            href: "/requisiciones/trazabilidad",
+            icon: ArrowLeftRight,
+            requiresTrazabilidad: true,
+          },
+        ],
+      },
+      {
         groupLabel: "Indicador",
         department: "marketing",
         links: [
@@ -756,6 +775,19 @@ export const apps: AppConfig[] = [
             path: "/marketing",
             icon: Target,
             requiredPermissions: ["reportes:access:leads"],
+          },
+        ],
+      },
+      {
+        groupLabel: "ADMINISTRACIÓN",
+        department: "administracion",
+        links: [
+          {
+            label: "Trazabilidad del dinero",
+            path: "/trazabilidad",
+            href: "/requisiciones/trazabilidad",
+            icon: ArrowLeftRight,
+            requiresTrazabilidad: true,
           },
         ],
       },
@@ -873,7 +905,7 @@ export const apps: AppConfig[] = [
     embedMode: "native",
     groupId: "procesos-de-apoyo",
     headerGroupId: "utilidades",
-    headerLabel: "Administración",
+    headerLabel: "Mis Requisiciones",
     headerHref: "/requisiciones",
     dashboardOrder: 1,
     navLinks: [
@@ -1462,46 +1494,9 @@ export const apps: AppConfig[] = [
     requiredRoles: ["ted", "gerencia"],
     navLinks: [
       {
-        groupLabel: "Planificación",
-        icon: LayoutList,
-        collapsible: "always",
-        tedArea: "planificacion",
-        links: [
-          {
-            label: "Vista general",
-            path: "/planificacion",
-            icon: LayoutList,
-            requiredRoles: ["ted"],
-            requiredPermissions: ["planificacion-ted:access-all"],
-          },
-          {
-            label: "Tareas",
-            path: "/planificacion/tareas",
-            icon: LayoutGrid,
-            requiredRoles: ["ted"],
-            requiredPermissions: ["planificacion-ted:access-all"],
-          },
-          {
-            label: "Inbox tickets",
-            path: "/planificacion/tickets",
-            icon: Ticket,
-            requiredRoles: ["ted"],
-            requiredPermissions: ["planificacion-ted:access-all"],
-          },
-          {
-            label: "Versiones",
-            path: "/planificacion/versiones",
-            icon: Tags,
-            requiredRoles: ["ted"],
-            requiredPermissions: ["planificacion-ted:access-all"],
-          },
-        ],
-      },
-      {
         groupLabel: "Objetivos",
         icon: Target,
         collapsible: "always",
-        tedArea: "objetivos",
         links: [
           {
             label: "Objetivos",
@@ -1510,28 +1505,57 @@ export const apps: AppConfig[] = [
             requiredPermissions: ["objetivos-ted:access-all"],
           },
           {
-            label: "Correos del plan",
-            path: "/planificacion/objetivos/configuracion",
-            icon: Settings,
+            label: "Bandeja",
+            path: "/planificacion/tickets",
+            icon: Ticket,
             requiredRoles: ["ted"],
-            requiredPermissions: ["objetivos-ted:access-all"],
+            requiredPermissions: ["planificacion-ted:access-all"],
           },
           {
-            label: "Cubrir",
-            path: "/planificacion/cubrir",
+            label: "Mes",
+            path: "/planificacion/mes",
             icon: GitBranch,
             requiredPermissions: ["objetivos-ted:access-all"],
           },
           {
-            label: "Informe",
-            path: "/planificacion/informe",
+            label: "Cierre",
+            path: "/planificacion/cierre",
             icon: BarChart2,
             requiredPermissions: ["objetivos-ted:access-all"],
           },
+        ],
+      },
+      {
+        groupLabel: "Estructura",
+        icon: LayoutList,
+        collapsible: "always",
+        links: [
           {
-            label: "Versiones",
+            label: "Apps y pendientes",
+            path: "/planificacion/estructura",
+            icon: LayoutList,
+            requiredRoles: ["ted"],
+            requiredPermissions: ["planificacion-ted:access-all"],
+          },
+          {
+            label: "Versiones del plan",
+            path: "/planificacion/versiones",
+            icon: Tags,
+            requiredRoles: ["ted"],
+            requiredPermissions: ["planificacion-ted:access-all"],
+          },
+          {
+            label: "Versiones de objetivos",
             path: "/planificacion/objetivos/versiones",
             icon: Tags,
+            requiredRoles: ["ted"],
+            requiredPermissions: ["objetivos-ted:access-all"],
+          },
+          {
+            label: "Correos del plan",
+            path: "/planificacion/objetivos/configuracion",
+            icon: Settings,
+            requiredRoles: ["ted"],
             requiredPermissions: ["objetivos-ted:access-all"],
           },
         ],

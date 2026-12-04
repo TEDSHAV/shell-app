@@ -5,14 +5,13 @@ import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { SearchSelect } from "@/features/planificacion/components/search-select";
-import { PLAN_TRIMESTRES } from "@/features/planificacion/schemas";
-import type { PlanTrimestre, PlanUsuarioOption } from "@/features/planificacion/lib/types";
-import {
-  assign_ticket,
-  promote_ticket,
-  reply_ticket,
-} from "../actions/ticket-actions";
+import { TareaFormDialog } from "@/features/planificacion/components/tarea-form-dialog";
+import type {
+  PlanApp,
+  PlanObjetivo,
+  PlanUsuarioOption,
+} from "@/features/planificacion/lib/types";
+import { reply_ticket } from "../actions/ticket-actions";
 import { ESTADO_LABEL, PRIORIDAD_LABEL } from "../lib/labels";
 import { ticket_people_meta } from "../lib/ticket-display";
 import type { TicketEstado, TicketPrioridad, TicketRow } from "../lib/types";
@@ -31,12 +30,22 @@ import {
   type TimeFilterValue,
 } from "@/lib/list-time-period";
 
+const ANSWERED = new Set(["cerrado", "no_procede", "planificado"]);
+
+function is_answered(ticket: TicketRow): boolean {
+  return ticket.source === "plan" || ANSWERED.has(ticket.estado);
+}
+
 export function TedTicketsInbox({
   tickets,
   usuarios,
+  plan_apps = [],
+  objetivos = [],
 }: {
   tickets: TicketRow[];
   usuarios: PlanUsuarioOption[];
+  plan_apps?: PlanApp[];
+  objetivos?: PlanObjetivo[];
 }) {
   const router = useRouter();
   const [origen, set_origen] = useState<"Todos" | "nativo" | "plan">("Todos");
@@ -46,10 +55,9 @@ export function TedTicketsInbox({
   const [date_field, set_date_field] = useState<DateField>("created");
   const [sort_dir, set_sort_dir] = useState<SortDir>("desc");
   const [open, set_open] = useState<TicketRow | null>(null);
+  const [placing, set_placing] = useState<TicketRow | null>(null);
   const [respuesta, set_respuesta] = useState("");
-  const [asig, set_asig] = useState("");
-  const [colab, set_colab] = useState("");
-  const [trim, set_trim] = useState<PlanTrimestre | "">("");
+  const [decision, set_decision] = useState<"cerrado" | "no_procede" | null>(null);
   const [error, set_error] = useState<string | null>(null);
   const [pending, start] = useTransition();
 
@@ -76,6 +84,13 @@ export function TedTicketsInbox({
 
   function refresh() {
     router.refresh();
+  }
+
+  function abrir(ticket: TicketRow) {
+    set_open(ticket);
+    set_respuesta(ticket.respuesta ?? "");
+    set_decision(null);
+    set_error(null);
   }
 
   function run(fn: () => Promise<{ ok: true } | { ok: false; error: string }>) {
@@ -141,21 +156,28 @@ export function TedTicketsInbox({
         </div>
       </div>
       <div className="space-y-2.5">
-        {filtered.map((ticket) => (
+        {filtered.filter((ticket) => !is_answered(ticket)).map((ticket) => (
           <TicketListCard
             key={`${ticket.source ?? "nativo"}-${ticket.id}`}
             ticket={ticket}
             viewer="inbox"
             as="button"
-            onClick={() => {
-              set_open(ticket);
-              set_respuesta(ticket.respuesta ?? "");
-              set_asig(ticket.asignado_id ? String(ticket.asignado_id) : "");
-              set_colab(
-                ticket.colaborador_ids[0] ? String(ticket.colaborador_ids[0]) : "",
-              );
-              set_error(null);
-            }}
+            onClick={() => abrir(ticket)}
+          />
+        ))}
+        {filtered.some(is_answered) ? (
+          <p className="pt-2 text-xs font-semibold uppercase tracking-wide text-slate-400">
+            Respondidos
+          </p>
+        ) : null}
+        {filtered.filter(is_answered).map((ticket) => (
+          <TicketListCard
+            key={`${ticket.source ?? "nativo"}-${ticket.id}`}
+            ticket={ticket}
+            viewer="inbox"
+            struck
+            as="button"
+            onClick={() => abrir(ticket)}
           />
         ))}
         {filtered.length === 0 ? (
@@ -198,139 +220,72 @@ export function TedTicketsInbox({
                 {open.descripcion}
               </p>
             )}
-            {open.source !== "plan" ? (
-              <div>
+            {open.source !== "plan" && !is_answered(open) ? (
+              decision ? (
                 <div className="mt-4 space-y-2">
-                  <Label>Asignado</Label>
-                  <SearchSelect
-                    value={asig}
-                    onChange={set_asig}
-                    placeholder="Persona"
-                    searchPlaceholder="Buscar persona…"
-                    options={usuarios.map((u) => ({
-                      value: String(u.id),
-                      label: u.label,
-                    }))}
-                  />
-                  <Label>Colaborador</Label>
-                  <SearchSelect
-                    value={colab}
-                    onChange={set_colab}
-                    placeholder="Opcional"
-                    searchPlaceholder="Buscar persona…"
-                    options={[
-                      { value: "", label: "Ninguno" },
-                      ...usuarios.map((u) => ({
-                        value: String(u.id),
-                        label: u.label,
-                      })),
-                    ]}
-                  />
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={() =>
-                      run(() =>
-                        assign_ticket({
-                          ticket_id: open.id,
-                          asignado_id: asig ? Number(asig) : null,
-                          colaborador_ids: colab ? [Number(colab)] : [],
-                        }),
-                      )
-                    }
-                  >
-                    Guardar asignación
-                  </Button>
-                </div>
-                <div className="mt-4 space-y-2">
-                  <Label>Respuesta</Label>
+                  <Label>
+                    {decision === "cerrado"
+                      ? "Qué le decimos al solicitante al cerrarlo"
+                      : "Qué le decimos al solicitante: no procede"}
+                  </Label>
                   <Textarea
                     value={respuesta}
-                    onChange={(e) => set_respuesta(e.target.value)}
+                    onChange={(event) => set_respuesta(event.target.value)}
                     rows={4}
+                    autoFocus
                   />
                   <div className="flex flex-wrap gap-2">
                     <Button
                       type="button"
+                      variant="outline"
                       disabled={pending}
-                      onClick={() =>
-                        run(() =>
-                          reply_ticket({
-                            ticket_id: open.id,
-                            estado: "cerrado",
-                            respuesta,
-                          }),
-                        )
-                      }
+                      onClick={() => set_decision(null)}
                     >
-                      Cerrar
+                      Volver
                     </Button>
                     <Button
                       type="button"
-                      variant="outline"
                       disabled={pending}
                       onClick={() =>
                         run(() =>
                           reply_ticket({
                             ticket_id: open.id,
-                            estado: "no_procede",
+                            estado: decision,
                             respuesta,
                           }),
                         )
                       }
                     >
-                      No procede
-                    </Button>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={() =>
-                        run(() =>
-                          reply_ticket({
-                            ticket_id: open.id,
-                            estado: "en_curso",
-                            respuesta,
-                          }),
-                        )
-                      }
-                    >
-                      En curso
+                      {decision === "cerrado" ? "Cerrar y avisar" : "Marcar no procede"}
                     </Button>
                   </div>
                 </div>
-                <div className="mt-4 space-y-2">
-                  <Label>Pasar a planificación</Label>
-                  <select
-                    className="flex h-9 w-full rounded-md border px-3 text-sm"
-                    value={trim}
-                    onChange={(e) => set_trim(e.target.value as PlanTrimestre | "")}
+              ) : (
+                <div className="mt-4 flex flex-wrap gap-2">
+                  <Button type="button" disabled={pending} onClick={() => set_decision("cerrado")}>
+                    Cerrar
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={pending}
+                    onClick={() => set_decision("no_procede")}
                   >
-                    <option value="">Sin trimestre</option>
-                    {PLAN_TRIMESTRES.map((item) => (
-                      <option key={item} value={item}>
-                        {item}
-                      </option>
-                    ))}
-                  </select>
+                    No procede
+                  </Button>
                   <Button
                     type="button"
                     className="bg-violet-600 text-white hover:bg-violet-500"
-                    disabled={pending}
-                    onClick={() =>
-                      run(() =>
-                        promote_ticket({
-                          ticket_id: open.id,
-                          trimestre: trim || null,
-                        }),
-                      )
-                    }
+                    disabled={pending || plan_apps.length === 0}
+                    onClick={() => {
+                      set_placing(open);
+                      set_open(null);
+                    }}
                   >
-                    Promover a Prisma
+                    Al mes
                   </Button>
                 </div>
-              </div>
+              )
             ) : null}
             {open.eventos.length > 0 ? (
               <ul className="mt-4 space-y-1 border-t pt-3 text-xs text-slate-500">
@@ -345,6 +300,34 @@ export function TedTicketsInbox({
             {error ? <p className="mt-2 text-sm text-red-600">{error}</p> : null}
           </div>
         </div>
+      ) : null}
+      {placing ? (
+        <TareaFormDialog
+          open
+          apps={plan_apps}
+          all_modulos={plan_apps.flatMap((app) => app.modulos)}
+          preset_app_id={placing.app_id}
+          preset_modulo_id={placing.modulo_id}
+          preset_titulo={placing.titulo}
+          preset_descripcion={placing.descripcion ?? ""}
+          preset_origen="TICKET"
+          preset_asignado_id={placing.asignado_id}
+          preset_ticket_id={placing.id}
+          objetivo_choices={[
+            { id: null, label: "Plus" },
+            ...objetivos.map((item) => ({
+              id: item.id,
+              label: item.titulo,
+            })),
+          ]}
+          tarea={null}
+          usuarios={usuarios}
+          onClose={() => set_placing(null)}
+          onSaved={() => {
+            set_placing(null);
+            refresh();
+          }}
+        />
       ) : null}
     </div>
   );

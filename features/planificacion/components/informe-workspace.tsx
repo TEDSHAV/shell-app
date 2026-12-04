@@ -1,6 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { ChevronDown, FileDown, Link2, Sheet } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,10 +12,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { PlanMonthPicker } from "./plan-month-picker";
+import { InformeObjetivoCard } from "./informe-objetivo-card";
 import { OrigenBadge } from "./origen-badge";
-import { ObjetivoVersionBadge } from "./objetivo-version-badge";
-import { PlanAssigneeStack } from "./plan-assignee-chip";
 import { InformeAnalisisFormView } from "./informe-analisis-form";
 import { InformeTareaViewDialog } from "./informe-tarea-view-dialog";
 import { download_informe_pdf } from "../lib/informe-pdf";
@@ -38,11 +37,13 @@ import {
   compromiso_pct_from,
   filter_informe_objetivos,
   filter_informe_plus,
+  informe_responsables,
   informe_tabs,
   type InformeTabId,
 } from "../lib/informe-scope";
 import { format_month_label } from "../lib/plan-month";
 import { empty_plan_mes } from "../lib/plan-mes";
+import { useMesFiltroOptional } from "./mes-filtro";
 import { PlanMesBadge } from "./plan-mes-badge";
 import type { PlanTarea } from "../lib/types";
 
@@ -58,12 +59,30 @@ export function InformeWorkspace({
   data,
   read_only = false,
   snapshot_at = null,
+  abrir_en_mes = false,
 }: {
   data: InformeMonth;
   read_only?: boolean;
   snapshot_at?: string | null;
+  abrir_en_mes?: boolean;
 }) {
+  const router = useRouter();
+  const filtro = useMesFiltroOptional();
   const [tab, set_tab] = useState<InformeTabId>("general");
+  const people = useMemo(() => informe_responsables(data), [data]);
+  const set_people = filtro?.set_people;
+  useEffect(() => {
+    if (!set_people) return;
+    set_people(people);
+    return () => set_people([]);
+  }, [people, set_people]);
+  const persona_id = filtro?.selected[0];
+  const alcance: InformeTabId =
+    filtro == null
+      ? tab
+      : persona_id != null && persona_id > 0
+        ? persona_id
+        : "general";
   const [export_busy, set_export_busy] = useState<ExportKind | null>(null);
   const [share_url, set_share_url] = useState<string | null>(null);
   const [share_error, set_share_error] = useState<string | null>(null);
@@ -72,14 +91,18 @@ export function InformeWorkspace({
   const [view_tarea, set_view_tarea] = useState<ViewTarea | null>(null);
 
   const tabs = useMemo(() => informe_tabs(data), [data]);
-  const objetivos = useMemo(
-    () => filter_informe_objetivos(data.objetivos, tab),
-    [data.objetivos, tab],
-  );
-  const plus = useMemo(
-    () => filter_informe_plus(data.plus, tab),
-    [data.plus, tab],
-  );
+  const objetivos = useMemo(() => {
+    if (filtro && persona_id === 0) {
+      return data.objetivos.filter((item) => item.responsables.length === 0);
+    }
+    return filter_informe_objetivos(data.objetivos, alcance);
+  }, [alcance, data.objetivos, filtro, persona_id]);
+  const plus = useMemo(() => {
+    if (filtro && persona_id === 0) {
+      return data.plus.filter((item) => item.asignado_ids.length === 0);
+    }
+    return filter_informe_plus(data.plus, alcance);
+  }, [alcance, data.plus, filtro, persona_id]);
   const compromiso_pct = useMemo(
     () => compromiso_pct_from(objetivos),
     [objetivos],
@@ -154,8 +177,6 @@ export function InformeWorkspace({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          {read_only ? null : <PlanMonthPicker mes={data.mes} />}
-
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
@@ -272,7 +293,7 @@ export function InformeWorkspace({
         </p>
       ) : null}
 
-      {tabs.length > 1 ? (
+      {filtro == null && tabs.length > 1 ? (
         <div className="flex flex-wrap items-center gap-1.5 rounded-2xl bg-slate-100/80 p-1.5">
           {tabs.map((item) => {
             const active = tab === item.id;
@@ -340,65 +361,25 @@ export function InformeWorkspace({
           </p>
         ) : (
           objetivos.map((objetivo) => (
-            <article
+            <InformeObjetivoCard
               key={objetivo.id}
-              className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"
-            >
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div className="min-w-0 flex-1">
-                  <h3 className="flex flex-wrap items-center gap-2 font-semibold text-slate-900">
-                    <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-full bg-violet-100 px-1.5 text-xs font-bold tabular-nums text-violet-800">
-                      {objetivo.orden}
-                    </span>
-                    {objetivo.titulo}
-                    <ObjetivoVersionBadge objetivo={objetivo} />
-                  </h3>
-                  <p className="mt-0.5 text-xs text-slate-400">
-                    {format_month_label(objetivo.fecha_inicio.slice(0, 7))}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1.5">
-                  <span className="text-2xl font-bold tabular-nums">
-                    {objetivo.avance}%
-                  </span>
-                  <PlanAssigneeStack people={objetivo.responsables} max={4} />
-                </div>
-              </div>
-              {objetivo.tareas.length === 0 ? (
-                <p className="mt-3 text-sm text-slate-400">
-                  Sin tareas colgadas.
-                </p>
-              ) : (
-                <ul className="mt-3 space-y-1.5">
-                  {objetivo.tareas.map((tarea) => (
-                    <li key={tarea.id}>
-                      <button
-                        type="button"
-                        className="flex w-full flex-wrap items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm text-slate-700 transition hover:bg-slate-50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                        onClick={() =>
-                          set_view_tarea({
-                            tarea: {
-                              ...tarea,
-                              objetivo_titulo:
-                                tarea.objetivo_titulo ?? objetivo.titulo,
-                            },
-                            app_nombre: objetivo.app_nombre,
-                          })
-                        }
-                      >
-                        <span className="min-w-0 flex-1 font-medium">
-                          {tarea.titulo}
-                        </span>
-                        <OrigenBadge origen={tarea.origen} />
-                        <span className="text-xs font-semibold tabular-nums text-slate-500">
-                          {tarea.avance}%
-                        </span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </article>
+              objetivo={objetivo}
+              on_open={(tarea) => {
+                if (abrir_en_mes) {
+                  router.push(
+                    `/ted/planificacion/mes?mes=${data.mes}&tarea=${tarea.id}`,
+                  );
+                  return;
+                }
+                set_view_tarea({
+                  tarea: {
+                    ...tarea,
+                    objetivo_titulo: tarea.objetivo_titulo ?? objetivo.titulo,
+                  },
+                  app_nombre: objetivo.app_nombre,
+                });
+              }}
+            />
           ))
         )}
       </section>
@@ -434,13 +415,19 @@ export function InformeWorkspace({
                     <button
                       type="button"
                       className="flex w-full flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-left text-sm transition hover:border-violet-200 hover:bg-violet-50/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-300"
-                      onClick={() =>
+                      onClick={() => {
+                        if (abrir_en_mes && item.tarea) {
+                          router.push(
+                            `/ted/planificacion/mes?mes=${data.mes}&tarea=${item.tarea.id}`,
+                          );
+                          return;
+                        }
                         set_view_tarea({
                           tarea: item.tarea!,
                           app_nombre: item.app_nombre,
                           modulo_nombre: item.modulo_nombre,
-                        })
-                      }
+                        });
+                      }}
                     >
                       {row}
                     </button>

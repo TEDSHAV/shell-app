@@ -11,6 +11,8 @@ export interface NavLink {
   href?: string;
   /** Gestión de requisiciones: admin de dpto. o líder/coordinador. */
   requiresRequisicionesGestion?: boolean;
+  /** Trazabilidad del dinero: gerencia TED o el operador TED. */
+  requiresTrazabilidad?: boolean;
 }
 
 export type NavGroupCollapsible = "always" | "when-peer";
@@ -19,7 +21,7 @@ export interface NavGroup {
   groupLabel: string;
   links: NavLink[];
   /** When set, sidebar shows this group only for that reportes department. */
-  department?: "negocios" | "marketing";
+  department?: "negocios" | "marketing" | "administracion";
   /**
    * TED: hide this group outside its area.
    * Hub `/ted` shows every group. Omit to always show (Usuarios, Notificaciones).

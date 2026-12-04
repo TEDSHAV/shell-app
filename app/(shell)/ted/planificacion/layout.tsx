@@ -1,6 +1,9 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ArrowLeft } from "lucide-react";
 import { canAccessTedApp, isTedMember } from "@/actions/ted";
+import { MesFiltroProvider } from "@/features/planificacion/components/mes-filtro";
+import { ObjetivosPeriodoBar } from "@/features/planificacion/components/objetivos-periodo-bar";
 
 export default async function TedPlanificacionLayout({
   children,
@@ -19,7 +22,7 @@ export default async function TedPlanificacionLayout({
       ? "Volver a objetivos"
       : "Volver al inicio";
   return (
-    <div className="flex min-h-full w-full flex-col bg-[#f4f5f7]">
+    <div className="flex h-full min-h-0 w-full flex-col overflow-hidden bg-[#f4f5f7]">
       <div className="px-6 pt-5">
         <Link
           href={back_href}
@@ -29,7 +32,12 @@ export default async function TedPlanificacionLayout({
           {back_label}
         </Link>
       </div>
-      {children}
+      <MesFiltroProvider>
+        <Suspense fallback={null}>
+          <ObjetivosPeriodoBar show_bandeja={ted} />
+        </Suspense>
+        <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
+      </MesFiltroProvider>
     </div>
   );
 }

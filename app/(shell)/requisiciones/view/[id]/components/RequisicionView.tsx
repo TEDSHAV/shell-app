@@ -32,6 +32,7 @@ import {
   show_columna_entregado,
 } from "@/lib/requisiciones-entrega";
 import { RequisicionEntregaModal } from "@/features/requisiciones/components/requisicion-entrega-modal";
+import { ReqSesionCampo } from "@/features/requisiciones/components/req-sesion-campo";
 import { SaltarCoordinadorButton } from "@/features/requisiciones/components/req-saltar-coordinador-button";
 import { RequisicionCierreModal } from "@/features/requisiciones/components/requisicion-cierre-modal";
 import {
@@ -58,6 +59,7 @@ export default function RequisicionView({
   banks = [],
   canEditDepartamento = false,
   canEditTramite = false,
+  canVerMontos = false,
   deptCatalog = [],
 }: {
   record: any,
@@ -75,6 +77,8 @@ export default function RequisicionView({
   canEditDepartamento?: boolean,
   /** gestion:edit o process: agregar/editar ítems en trámite. */
   canEditTramite?: boolean,
+  /** Mismo permiso que la trazabilidad: nivel y de dónde sale el extra. */
+  canVerMontos?: boolean,
   deptCatalog?: { nombre: string; gerencia: string }[],
 }) {
   const router = useRouter();
@@ -676,6 +680,15 @@ export default function RequisicionView({
     }
   };
 
+  const recordParaPdf = {
+    ...record,
+    banco: editBanco,
+    nro_cuenta: editNroCuenta,
+    telefono_facilitador: editTelefono,
+    cedula_facilitador: editCedula,
+    rif_facilitador: editRif,
+  };
+
   const handlePrintPdf = async () => {
     setIsGeneratingPdf(true);
     try {
@@ -683,7 +696,7 @@ export default function RequisicionView({
       const { default: RequisicionPdfDocument } = await import("./RequisicionPdfDocument");
       const blob = await pdf(
         <RequisicionPdfDocument
-          record={record}
+          record={recordParaPdf}
           isCapacitacion={isCapacitacion}
           isGeneralMode={isGeneralMode}
           osiFixedItems={osiFixedItems}
@@ -731,7 +744,7 @@ export default function RequisicionView({
       const { default: RequisicionPdfDocument } = await import("./RequisicionPdfDocument");
       const blob = await pdf(
         <RequisicionPdfDocument
-          record={record}
+          record={recordParaPdf}
           isCapacitacion={isCapacitacion}
           isGeneralMode={isGeneralMode}
           osiFixedItems={osiFixedItems}
@@ -921,7 +934,7 @@ export default function RequisicionView({
 
   return (
     <div className="max-w-5xl mx-auto pb-10">
-      {!isInterna ? (
+      {!isInterna && canVerMontos ? (
         <ReqNivelRegistrado
           analisis={aumentoAnalisis}
           justificacion={record.aumento_costos_justificacion}
@@ -1342,22 +1355,14 @@ export default function RequisicionView({
             </div>
           </div>
 
-          {/* Selected session (Capacitación Externa with a multi-session OSI) */}
-          {!isGeneralMode && record.id_sesion && (() => {
-            const sesiones = (osiData?.desglose_recursos_sesiones as any[] | null | undefined) || [];
-            const sesion = sesiones.find((s) => s.id_sesion === record.id_sesion);
-            if (!sesion) return null;
-            return (
-              <div className="grid grid-cols-12 border-b border-gray-300">
-                <div className="col-span-3 p-3 border-r border-gray-300 bg-gray-50 flex items-center font-bold text-sm">
-                  Sesión:
-                </div>
-                <div className="col-span-9 p-3 flex items-center font-medium text-sm">
-                  {`Sesión #${sesion.nro_sesion ?? sesion.id_sesion}${sesion.fecha ? ` — ${sesion.fecha}` : ""}`}
-                </div>
-              </div>
-            );
-          })()}
+          {!isGeneralMode ? (
+            <ReqSesionCampo
+              requisicionId={record.id}
+              idOsi={record.id_osi ?? null}
+              idSesion={record.id_sesion ?? null}
+              puedeAsignar={Boolean(canEditTramite)}
+            />
+          ) : null}
 
           <div className="grid grid-cols-12 border-b border-gray-300">
             <div className="col-span-3 p-3 border-r border-gray-300 bg-gray-50 flex items-center font-bold text-sm">
@@ -2060,6 +2065,9 @@ export default function RequisicionView({
                   className="w-full px-2 py-1 text-xs border border-gray-300 rounded font-medium focus:outline-none focus:ring-1 focus:ring-blue-400"
                 >
                   <option value="">Seleccionar banco...</option>
+                  {editBanco && !banks.some((bank) => bank.nombre === editBanco) ? (
+                    <option value={editBanco}>{editBanco}</option>
+                  ) : null}
                   {banks.map((bank) => (
                     <option key={bank.id} value={bank.nombre}>{bank.nombre}</option>
                   ))}

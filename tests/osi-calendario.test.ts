@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { estado_sesion, comparar_eventos, empresa_y_sede } from "../features/osi-calendario/lib/estado-sesion";
+import { estado_sesion, comparar_eventos, empresa_y_sede, fecha_sugerida_ejecucion } from "../features/osi-calendario/lib/estado-sesion";
 import { es_en_sha } from "../features/osi-calendario/lib/en-sha";
 import { acciones_disponibles, acciones_por_permiso, motivo_no_aplica } from "../features/osi-calendario/lib/acciones";
 import { hora_corta, inicio_semana, mover_mes, normalizar_mes, rango_grilla, semanas_del_mes } from "../features/osi-calendario/lib/mes-grid";
@@ -41,6 +41,30 @@ describe("estado-sesion", () => {
     assert.equal(estado_sesion({ ...base, fecha_efectiva: "2026-11-01" }, hoy), "por_registrar");
     assert.equal(estado_sesion({ ...base, fecha_ejecutada: "2026-11-02" }, hoy), "ejecutada");
     assert.equal(estado_sesion({ ...base, id_estatus_sesion: 39 }, hoy), "cancelada");
+  });
+
+  it("si la ejecución quedó en la fecha original, propone la reagenda", () => {
+    assert.equal(fecha_sugerida_ejecucion({
+      fecha_planificada: "2026-11-24",
+      fecha_reagendada: "2026-12-02",
+      fecha_ejecutada: "2026-11-24",
+    }, "2026-12-03"), "2026-12-02");
+    assert.equal(fecha_sugerida_ejecucion({
+      fecha_planificada: "2026-11-12",
+      fecha_reagendada: null,
+      fecha_ejecutada: "2026-11-12",
+    }, "2026-12-03"), "2026-11-12");
+  });
+
+  it("reabierta sin fecha nueva no sigue ejecutada", () => {
+    assert.equal(estado_sesion({
+      ...base,
+      fecha_ejecutada: "2026-12-02",
+      id_estatus_sesion: 46,
+      reagenda_count: 2,
+      fecha_reagendada: null,
+      fecha_efectiva: "2026-12-02",
+    }, "2026-12-03"), "sin_fecha");
   });
 
   it("reagenda con y sin fecha", () => {
