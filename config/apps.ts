@@ -142,18 +142,6 @@ const cursosAbiertosNavGroup: NavGroup = {
       icon: FileStack,
       requiredPermissions: ["cursos-abiertos:access"],
     },
-    {
-      label: "Nuevo curso",
-      path: "/cursos-abiertos/new",
-      icon: FilePlus2,
-      requiredPermissions: ["cursos-abiertos:manage"],
-    },
-    {
-      label: "Nueva plantilla",
-      path: "/cursos-abiertos/plantillas/new",
-      icon: BookOpen,
-      requiredPermissions: ["cursos-abiertos:manage"],
-    },
   ],
 };
 

@@ -48,22 +48,30 @@ export function build_analisis_form_draft(
   const cumplidos = objetivos.filter(is_informe_objetivo_cumplido);
   const no_cumplidos = objetivos.filter((o) => !is_informe_objetivo_cumplido(o));
 
-  let notas_cumplimiento = "";
-  if (objetivos.length === 0) {
-    notas_cumplimiento = `En ${label} no hubo objetivos planteados.`;
-  } else if (cumplidos.length === 0) {
-    notas_cumplimiento = `Se plantearon ${objetivos.length} objetivo(s); ninguno alcanzó cumplimiento pleno.`;
-  } else {
-    notas_cumplimiento = `Se cumplieron ${cumplidos.length} de ${objetivos.length}: ${cumplidos.map((o) => o.titulo).join("; ")}.`;
-  }
-
   const extras_t = plus.filter((p) => p.origen === "TICKET").length;
   const extras_r = plus.filter((p) => REQ.has(p.origen)).length;
-  let notas_extras = "";
-  if (plus.length === 0) {
-    notas_extras = "Sin extras fuera de objetivos.";
+  const adicionales = extras_t + extras_r;
+  const total_base = objetivos.length + adicionales;
+  const total_cumplidos = cumplidos.length + adicionales;
+  const pct =
+    total_base === 0 ? 0 : Math.round((total_cumplidos / total_base) * 100);
+
+  let notas_cumplimiento = "";
+  if (total_base === 0) {
+    notas_cumplimiento = `En ${label} no hubo objetivos ni adicionales registrados.`;
+  } else if (objetivos.length === 0) {
+    notas_cumplimiento = `En ${label} no hubo objetivos planteados; cumplimiento total ${total_cumplidos}/${total_base} (${pct}%) con ${extras_t} adicional(es) ticket y ${extras_r} adicional(es) requerimiento.`;
+  } else if (cumplidos.length === 0) {
+    notas_cumplimiento = `Se plantearon ${objetivos.length} objetivo(s) (0 cumplidos); con adicionales (${extras_t} ticket, ${extras_r} requerimiento), cumplimiento total ${total_cumplidos}/${total_base} (${pct}%).`;
   } else {
-    notas_extras = `Extras: ${plus.length} (tickets: ${extras_t}, requerimiento: ${extras_r}).`;
+    notas_cumplimiento = `Se cumplieron ${cumplidos.length} de ${objetivos.length} objetivo(s): ${cumplidos.map((o) => o.titulo).join("; ")}. Con ${extras_t} adicional(es) ticket y ${extras_r} adicional(es) requerimiento, cumplimiento total: ${total_cumplidos}/${total_base} (${pct}%).`;
+  }
+
+  let notas_extras = "";
+  if (adicionales === 0) {
+    notas_extras = "Sin adicionales (ticket ni requerimiento) fuera de objetivos.";
+  } else {
+    notas_extras = `Adicionales incluidos en el indicador: ${adicionales} (adicional ticket: ${extras_t}, adicional requerimiento: ${extras_r}).`;
   }
 
   return {

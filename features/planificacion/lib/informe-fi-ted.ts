@@ -86,13 +86,29 @@ function count_extras_req(plus: InformePlusItem[]): number {
   return plus.filter((p) => REQ_ORIGINS.has(p.origen)).length;
 }
 
+function compute_cumplimiento(
+  planteados: number,
+  cumplidos: number,
+  extras_ticket: number,
+  extras_requerimiento: number,
+): number | null {
+  const adicionales = extras_ticket + extras_requerimiento;
+  const total_base = planteados + adicionales;
+  if (total_base === 0) return null;
+  const total_cumplidos = cumplidos + adicionales;
+  return Math.round((total_cumplidos / total_base) * 100) / 100;
+}
+
 function observacion_celda(
   mes: string,
   objetivos: PlanObjetivoCover[],
   plus: InformePlusItem[],
   analisis_texto: string | null | undefined,
 ): string {
-  const has_activity = objetivos.length > 0 || plus.length > 0;
+  const extras_ticket = count_extras_ticket(plus);
+  const extras_requerimiento = count_extras_req(plus);
+  const has_activity =
+    objetivos.length > 0 || extras_ticket > 0 || extras_requerimiento > 0;
   if (!has_activity && is_prisma_ene_sep_month(mes)) {
     return PRISMA_ENE_SEP_OBSERVACION;
   }
@@ -101,10 +117,15 @@ function observacion_celda(
     if (form) return format_analisis_for_display(form);
   }
   if (!has_activity) {
-    return "Sin objetivos ni extras registrados en este mes.";
+    return "Sin objetivos ni adicionales registrados en este mes.";
   }
   const cumplidos = objetivos.filter(is_informe_objetivo_cumplido).length;
-  return `Planteados ${objetivos.length}, cumplidos ${cumplidos}.`;
+  const adicionales = extras_ticket + extras_requerimiento;
+  const total_base = objetivos.length + adicionales;
+  const total_cumplidos = cumplidos + adicionales;
+  const pct =
+    total_base === 0 ? 0 : Math.round((total_cumplidos / total_base) * 100);
+  return `Objetivos: ${cumplidos}/${objetivos.length} cumplidos. Adicional ticket: ${extras_ticket}, adicional requerimiento: ${extras_requerimiento}. Cumplimiento total: ${total_cumplidos}/${total_base} (${pct}%).`;
 }
 
 export function build_fi_ted_month_row(
@@ -117,8 +138,14 @@ export function build_fi_ted_month_row(
   const plus = filter_plus_for_scope(data.plus, scope);
   const cumplidos = objetivos.filter(is_informe_objetivo_cumplido).length;
   const planteados = objetivos.length;
-  const cumplimiento =
-    planteados === 0 ? null : Math.round((cumplidos / planteados) * 100) / 100;
+  const extras_ticket = count_extras_ticket(plus);
+  const extras_requerimiento = count_extras_req(plus);
+  const cumplimiento = compute_cumplimiento(
+    planteados,
+    cumplidos,
+    extras_ticket,
+    extras_requerimiento,
+  );
 
   const observaciones = observacion_celda(
     data.mes,
@@ -132,8 +159,8 @@ export function build_fi_ted_month_row(
     mes_label: MONTH_LABELS_ES[idx >= 0 ? idx : 0],
     objetivos_cumplidos: cumplidos,
     objetivos_planteados: planteados,
-    extras_ticket: count_extras_ticket(plus),
-    extras_requerimiento: count_extras_req(plus),
+    extras_ticket,
+    extras_requerimiento,
     meta: FI_TED_META,
     cumplimiento,
     observaciones,

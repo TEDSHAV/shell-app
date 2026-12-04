@@ -98,7 +98,7 @@ function write_fi_header(
   sheet.getCell("A3").value = "FÓRMULA:";
   sheet.getCell("A3").font = { bold: true };
   sheet.getCell("C3").value =
-    "(OBJETIVOS CUMPLIDOS) / (OBJETIVOS PLANTEADOS) × 100";
+    "(OBJETIVOS CUMPLIDOS + ADICIONAL TICKET + ADICIONAL REQUERIMIENTO) / (TOTAL OBJETIVOS + ADICIONAL TICKET + ADICIONAL REQUERIMIENTO) × 100";
 
   sheet.getCell("A5").value = "AÑO:";
   sheet.getCell("B5").value = anio;
@@ -252,10 +252,10 @@ export async function build_fi_ted_comparativo_workbook(args: {
 
     const headers = [
       "MES",
+      "TOTAL OBJ.",
       "CUMPLIDOS",
-      "PLANTEADOS",
-      "EXT. TICKET",
-      "EXT. REQ.",
+      "ADIC. TICKET",
+      "ADIC. REQ.",
       "%",
       "OBSERVACIONES",
     ];
@@ -269,8 +269,8 @@ export async function build_fi_ted_comparativo_workbook(args: {
     user.rows.forEach((r) => {
       const has = month_has_data(r);
       sheet.getCell(cursor, 1).value = r.mes_label;
-      sheet.getCell(cursor, 2).value = has ? r.objetivos_cumplidos : null;
-      sheet.getCell(cursor, 3).value = has ? r.objetivos_planteados : null;
+      sheet.getCell(cursor, 2).value = has ? r.objetivos_planteados : null;
+      sheet.getCell(cursor, 3).value = has ? r.objetivos_cumplidos : null;
       sheet.getCell(cursor, 4).value = has ? r.extras_ticket : null;
       sheet.getCell(cursor, 5).value = has ? r.extras_requerimiento : null;
       paint_pct(sheet.getCell(cursor, 6), r.cumplimiento);
@@ -351,10 +351,10 @@ export async function build_fi_ted_sig_workbook(args: {
 
   const headers = [
     "MES",
+    "TOTAL OBJETIVOS",
     "OBJETIVOS CUMPLIDOS",
-    "OBJETIVOS PLANTEADOS",
-    "EXTRAS TICKET",
-    "EXTRAS REQUERIMIENTO",
+    "ADICIONAL TICKET",
+    "ADICIONAL REQUERIMIENTO",
     "META",
     "% CUMPLIMIENTO",
     "OBSERVACIONES",
@@ -369,8 +369,8 @@ export async function build_fi_ted_sig_workbook(args: {
     const r = 31 + idx;
     const has = month_has_data(row);
     sheet.getCell(r, 1).value = row.mes_label;
-    sheet.getCell(r, 2).value = has ? row.objetivos_cumplidos : null;
-    sheet.getCell(r, 3).value = has ? row.objetivos_planteados : null;
+    sheet.getCell(r, 2).value = has ? row.objetivos_planteados : null;
+    sheet.getCell(r, 3).value = has ? row.objetivos_cumplidos : null;
     sheet.getCell(r, 4).value = has ? row.extras_ticket : null;
     sheet.getCell(r, 5).value = has ? row.extras_requerimiento : null;
     sheet.getCell(r, 6).value = row.meta;
@@ -378,6 +378,7 @@ export async function build_fi_ted_sig_workbook(args: {
     paint_pct(sheet.getCell(r, 7), row.cumplimiento);
     sheet.getCell(r, 8).value = row.observaciones || null;
     sheet.getCell(r, 8).alignment = { wrapText: true, vertical: "top" };
+    if (row.observaciones) sheet.getRow(r).height = 54;
   });
 
   write_reporter(sheet, 45, args.reportado_por, args.cargo);
