@@ -529,6 +529,16 @@ export async function load_cubrir_workspace(
   const plan_mes = await fetch_plan_mes(supabase, mes);
   const hide_unpublished =
     opts?.unpublished_objetivos === "hide" && !is_plan_mes_emitido(plan_mes);
+  const pendientes = hide_unpublished
+    ? [
+        ...sueltas,
+        ...objetivos.flatMap((item) =>
+          item.tareas
+            .filter((tarea) => is_tarea_pending(tarea))
+            .map((tarea) => ({ ...tarea, objetivo_titulo: item.titulo })),
+        ),
+      ]
+    : sueltas;
 
   return {
     ok: true,
@@ -538,7 +548,7 @@ export async function load_cubrir_workspace(
       unpublished_hidden: hide_unpublished,
       current_user_id: user_id,
       objetivos: hide_unpublished ? [] : objetivos,
-      sueltas,
+      sueltas: pendientes,
       apps: (apps_res.data ?? []) as Array<{ id: number; nombre: string }>,
       plan_apps: plan.data.apps,
       usuarios: plan.data.usuarios,
