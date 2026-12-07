@@ -1,8 +1,11 @@
+export type OSIDateFilterType = "planificada" | "reagendada" | "ejecutada";
+
 export interface OSIListFilters {
   nroOsi?: string;
   companyName?: string;
   ciudad?: string;
   ejecutivo?: string;
+  dateFilterType?: OSIDateFilterType;
   dateFrom?: string;
   dateTo?: string;
   executionDateFrom?: string;
@@ -10,7 +13,6 @@ export interface OSIListFilters {
   issueDateFrom?: string;
   issueDateTo?: string;
   status?: string;
-  attachmentReceived?: "received" | "not_received";
   tipoServicio?: "capacitacion" | "servicios_tecnicos";
 }
 
@@ -41,6 +43,19 @@ export interface OSIListItem {
   fecha_inicio_real: string | null;
   fecha_fin_real: string | null;
   fecha_emision?: string | null;
+  /** Planned date range from osi_sesion.fecha (falls back to fecha_inicio_real/fecha_fin_real). */
+  fecha_planificada_inicio?: string | null;
+  fecha_planificada_fin?: string | null;
+  /** Rescheduled date range across sessions (if any session has a confirmed rescheduled date). */
+  fecha_reagendada_inicio?: string | null;
+  fecha_reagendada_fin?: string | null;
+  /** True when at least one session is rescheduled without a confirmed date yet ("Por confirmar"). */
+  reagendada_por_confirmar?: boolean;
+  /** Executed date range across sessions (if at least one session has fecha_ejecutada). */
+  fecha_ejecutada_inicio?: string | null;
+  fecha_ejecutada_fin?: string | null;
+  /** Count of sessions with an executed date recorded. */
+  sesiones_ejecutadas_count?: number;
   participantes: number | null;
   id_estatus: number | null;
   status_name: string;
@@ -48,10 +63,6 @@ export interface OSIListItem {
   oculto_para_cliente: boolean;
   sesiones_ejecucion: number | null;
   total_sesiones: number | null;
-  // Attachment received flag (manual mark by capacitacion users)
-  attachment_received?: boolean | null;
-  attachment_received_at?: string | null;
-  attachment_received_by?: string | null;
   // Notes and observations from capacitacion_osi_notas
   notas?: OsiNota[];
   // Tracking / Envio info from capacitacion_proceso_steps (sobre_enviado_zoom)
@@ -72,6 +83,7 @@ export interface OsiGuiaEnvio {
 export interface OSIListResult {
   osis: OSIListItem[];
   totalCount: number;
+  error?: string;
 }
 
 export interface OSIListFilterOptions {
@@ -97,6 +109,7 @@ export interface OSISession {
   /** Última fecha a la que se movió la sesión. Si existe, es la fecha de la sesión. */
   fecha_reagendada?: string | null;
   hora_reagendada?: string | null;
+  reagenda_count?: number | null;
   ejecutada_en_fecha_planificada: boolean | null;
   id_estatus: number | null;
   /** Salón de ejecución (Capacitación, estandarizado con cat_salones). */

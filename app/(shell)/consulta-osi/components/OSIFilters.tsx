@@ -1,8 +1,9 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import type { OSIListFilters, OSIStatusOption } from "@/types/osi";
-import { Search, X, Filter, ChevronDown } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import type { OSIDateFilterType, OSIListFilters, OSIStatusOption } from "@/types/osi";
+import { resolveEffectiveDateFilter } from "@/lib/consulta-osi-dates";
+import { Search, X, Filter, ChevronDown, Loader2 } from "lucide-react";
 
 interface OSIFiltersProps {
   filters: OSIListFilters;
@@ -12,7 +13,14 @@ interface OSIFiltersProps {
   cityOptions: { id: number; nombre_ciudad: string }[];
   statuses: OSIStatusOption[];
   loading?: boolean;
+  searching?: boolean;
 }
+
+const DATE_TYPE_LABELS: Record<OSIDateFilterType, string> = {
+  planificada: "F. Planificada",
+  reagendada: "F. Reagendada",
+  ejecutada: "F. Ejecutada",
+};
 
 export default function OSIFilters({
   filters,
@@ -22,38 +30,125 @@ export default function OSIFilters({
   cityOptions,
   statuses,
   loading = false,
+  searching = false,
 }: OSIFiltersProps) {
   const [expanded, setExpanded] = useState(true);
   const [localNroOsi, setLocalNroOsi] = useState(filters.nroOsi || "");
 
+  const effectiveDate = resolveEffectiveDateFilter(filters);
+  const [localDateType, setLocalDateType] = useState<OSIDateFilterType>(
+    effectiveDate.type,
+  );
+
+  // Keep latest filters & callback in refs so the debounced N° OSI effect
+  // never overwrites concurrent changes to other filters.
+  const latestFiltersRef = useRef(filters);
+  latestFiltersRef.current = filters;
+  const onFiltersChangeRef = useRef(onFiltersChange);
+  onFiltersChangeRef.current = onFiltersChange;
+
+  // Last value this component pushed up via onFiltersChange. The server-driven
+  // `filters.nroOsi` echo of that value must NOT overwrite what the user is
+  // typing right now (it lags behind by one debounce + one fetch).
+  const lastEmittedNroOsiRef = useRef((filters.nroOsi || "").trim());
+
   useEffect(() => {
-    setLocalNroOsi(filters.nroOsi || "");
+    const incoming = (filters.nroOsi || "").trim();
+    // Only sync from outside for genuine external changes (Limpiar, restored
+    // session state), never for our own echoed value.
+    if (incoming !== lastEmittedNroOsiRef.current) {
+      lastEmittedNroOsiRef.current = incoming;
+      setLocalNroOsi(incoming);
+    }
   }, [filters.nroOsi]);
 
   useEffect(() => {
+    if (filters.dateFilterType || filters.executionDateFrom || filters.executionDateTo) {
+      setLocalDateType(effectiveDate.type);
+    }
+  }, [
+    filters.dateFilterType,
+    filters.executionDateFrom,
+    filters.executionDateTo,
+    effectiveDate.type,
+  ]);
+
+  useEffect(() => {
     const timer = setTimeout(() => {
-      if ((filters.nroOsi || "") !== localNroOsi) {
-        onFiltersChange({
-          ...filters,
-          nroOsi: localNroOsi || undefined,
+      const current = latestFiltersRef.current;
+      const trimmedLocal = localNroOsi.trim();
+      const trimmedCurrent = (current.nroOsi || "").trim();
+      if (trimmedCurrent !== trimmedLocal) {
+        lastEmittedNroOsiRef.current = trimmedLocal;
+        onFiltersChangeRef.current({
+          ...current,
+          nroOsi: trimmedLocal || undefined,
         });
       }
-    }, 250);
+    }, 200);
     return () => clearTimeout(timer);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [localNroOsi]);
 
-  const handleFilterChange = (key: keyof OSIListFilters, value: any) => {
+  const handleFilterChange = <K extends keyof OSIListFilters>(
+    key: K,
+    value: OSIListFilters[K],
+  ) => {
     onFiltersChange({ ...filters, [key]: value });
   };
 
+  const handleDateTypeChange = (nextType: OSIDateFilterType) => {
+    setLocalDateType(nextType);
+    if (effectiveDate.from || effectiveDate.to) {
+      const updated: OSIListFilters = {
+        ...filters,
+        dateFilterType: nextType,
+        dateFrom: effectiveDate.from,
+        dateTo: effectiveDate.to,
+      };
+      delete updated.executionDateFrom;
+      delete updated.executionDateTo;
+      onFiltersChange(updated);
+    }
+  };
+
+  const handleServiceDateBoundChange = (
+    bound: "dateFrom" | "dateTo",
+    value: string,
+  ) => {
+    const nextFrom = bound === "dateFrom" ? value || undefined : effectiveDate.from;
+    const nextTo = bound === "dateTo" ? value || undefined : effectiveDate.to;
+    const updated: OSIListFilters = {
+      ...filters,
+      dateFilterType: nextFrom || nextTo ? localDateType : undefined,
+      dateFrom: nextFrom,
+      dateTo: nextTo,
+    };
+    delete updated.executionDateFrom;
+    delete updated.executionDateTo;
+    onFiltersChange(updated);
+  };
+
   const clearFilters = () => {
+    setLocalNroOsi("");
+    lastEmittedNroOsiRef.current = "";
+    setLocalDateType("planificada");
     onFiltersChange({});
   };
 
-  const hasActiveFilters = Object.values(filters).some(
-    (value) => value !== undefined && value !== "",
+  const hasActiveFilters = Boolean(
+    filters.nroOsi?.trim() ||
+      filters.companyName ||
+      filters.tipoServicio ||
+      filters.ciudad ||
+      filters.ejecutivo ||
+      filters.status ||
+      filters.issueDateFrom ||
+      filters.issueDateTo ||
+      effectiveDate.from ||
+      effectiveDate.to,
   );
+
+  const selectedDateLabel = DATE_TYPE_LABELS[localDateType];
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200 mb-4">
@@ -63,8 +158,9 @@ export default function OSIFilters({
           <h3 className="font-semibold text-sm text-gray-900">Filtros</h3>
           {hasActiveFilters && (
             <button
+              type="button"
               onClick={clearFilters}
-              className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 px-2 py-0.5 rounded-md"
+              className="text-xs text-blue-600 hover:text-blue-700 flex items-center gap-1 bg-blue-50 px-2 py-0.5 rounded-md cursor-pointer"
             >
               <X className="w-3 h-3" />
               Limpiar
@@ -72,8 +168,9 @@ export default function OSIFilters({
           )}
         </div>
         <button
+          type="button"
           onClick={() => setExpanded(!expanded)}
-          className="p-1.5 hover:bg-gray-100 rounded-md transition-colors"
+          className="p-1.5 hover:bg-gray-100 rounded-md transition-colors cursor-pointer"
         >
           <ChevronDown
             className={`w-4 h-4 text-gray-500 transition-transform ${
@@ -97,9 +194,27 @@ export default function OSIFilters({
                   placeholder="Buscar..."
                   value={localNroOsi}
                   onChange={(e) => setLocalNroOsi(e.target.value)}
-                  className="w-full pl-8 pr-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
-                  disabled={loading}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      const trimmed = localNroOsi.trim();
+                      if ((filters.nroOsi || "").trim() !== trimmed) {
+                        lastEmittedNroOsiRef.current = trimmed;
+                        onFiltersChange({
+                          ...filters,
+                          nroOsi: trimmed || undefined,
+                        });
+                      }
+                    }
+                  }}
+                  className="w-full pl-8 pr-8 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  autoComplete="off"
                 />
+                {searching && (
+                  <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 flex h-3.5 w-3.5 items-center justify-center">
+                    <Loader2 className="h-3.5 w-3.5 text-blue-500 animate-spin" />
+                  </span>
+                )}
               </div>
             </div>
 
@@ -192,6 +307,27 @@ export default function OSIFilters({
 
             <div>
               <label className="block text-[11px] font-medium text-gray-600 mb-0.5">
+                Estado
+              </label>
+              <select
+                value={filters.status || ""}
+                onChange={(e) =>
+                  handleFilterChange("status", e.target.value || undefined)
+                }
+                className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                disabled={loading}
+              >
+                <option value="">Todos</option>
+                {statuses.map((status) => (
+                  <option key={status.id} value={status.id.toString()}>
+                    {status.nombre_estado}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-gray-600 mb-0.5">
                 F. Emisión Desde
               </label>
               <input
@@ -222,19 +358,32 @@ export default function OSIFilters({
 
             <div>
               <label className="block text-[11px] font-medium text-gray-600 mb-0.5">
-                F. Ejecución Desde
+                Fecha de Servicio
+              </label>
+              <select
+                value={localDateType}
+                onChange={(e) =>
+                  handleDateTypeChange(e.target.value as OSIDateFilterType)
+                }
+                className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
+                disabled={loading}
+              >
+                <option value="planificada">F. Planificada</option>
+                <option value="reagendada">F. Reagendada</option>
+                <option value="ejecutada">F. Ejecutada</option>
+              </select>
+            </div>
+
+            <div>
+              <label className="block text-[11px] font-medium text-gray-600 mb-0.5">
+                {selectedDateLabel} Desde
               </label>
               <input
                 type="date"
-                value={filters.executionDateFrom || filters.dateFrom || ""}
-                onChange={(e) => {
-                  const updated = {
-                    ...filters,
-                    executionDateFrom: e.target.value || undefined,
-                  };
-                  delete updated.dateFrom;
-                  onFiltersChange(updated);
-                }}
+                value={effectiveDate.from || ""}
+                onChange={(e) =>
+                  handleServiceDateBoundChange("dateFrom", e.target.value)
+                }
                 className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 disabled={loading}
               />
@@ -242,61 +391,17 @@ export default function OSIFilters({
 
             <div>
               <label className="block text-[11px] font-medium text-gray-600 mb-0.5">
-                F. Ejecución Hasta
+                {selectedDateLabel} Hasta
               </label>
               <input
                 type="date"
-                value={filters.executionDateTo || filters.dateTo || ""}
-                onChange={(e) => {
-                  const updated = {
-                    ...filters,
-                    executionDateTo: e.target.value || undefined,
-                  };
-                  delete updated.dateTo;
-                  onFiltersChange(updated);
-                }}
+                value={effectiveDate.to || ""}
+                onChange={(e) =>
+                  handleServiceDateBoundChange("dateTo", e.target.value)
+                }
                 className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent"
                 disabled={loading}
               />
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-gray-600 mb-0.5">
-                Estado
-              </label>
-              <select
-                value={filters.status || ""}
-                onChange={(e) =>
-                  handleFilterChange("status", e.target.value || undefined)
-                }
-                className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                disabled={loading}
-              >
-                <option value="">Todos</option>
-                {statuses.map((status) => (
-                  <option key={status.id} value={status.id.toString()}>
-                    {status.nombre_estado}
-                  </option>
-                ))}
-              </select>
-            </div>
-
-            <div>
-              <label className="block text-[11px] font-medium text-gray-600 mb-0.5">
-                Lista Física
-              </label>
-              <select
-                value={filters.attachmentReceived || ""}
-                onChange={(e) =>
-                  handleFilterChange("attachmentReceived", e.target.value || undefined)
-                }
-                className="w-full px-3 py-1.5 border border-gray-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-white"
-                disabled={loading}
-              >
-                <option value="">Todas</option>
-                <option value="received">Recibida</option>
-                <option value="not_received">No recibida</option>
-              </select>
             </div>
           </div>
         </div>

@@ -4,7 +4,6 @@ import {
   canAccessConsultaOSI,
   canChangeOSIStatus,
   canHideOSIFromClient,
-  canToggleOSIAttachment,
   getOSIList,
   getOSIListFilterOptions,
 } from "@/actions/osi";
@@ -29,7 +28,6 @@ export default async function ConsultaOSIPage({
     canAccess,
     canChangeStatus,
     canHideForClient,
-    canToggleAttachment,
     canAccessSatisfaccion,
     permisosSesion,
     initialData,
@@ -38,7 +36,6 @@ export default async function ConsultaOSIPage({
     canAccessConsultaOSI(),
     canChangeOSIStatus(),
     canHideOSIFromClient(),
-    canToggleOSIAttachment(),
     canAccessSatisfaccionClientes(),
     getPermisosSesionOSI(),
     getOSIList(initialFilters, 1, 20),
@@ -53,7 +50,6 @@ export default async function ConsultaOSIPage({
     <ConsultaOSIClient
       canChangeStatus={canChangeStatus}
       canHideForClient={canHideForClient}
-      canToggleAttachment={canToggleAttachment}
       canAccessSatisfaccion={canAccessSatisfaccion}
       isDev={process.env.NODE_ENV !== "production"}
       initialNroOsi={initialNroOsi}
