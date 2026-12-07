@@ -279,7 +279,12 @@ export function build_osi_preview_data(input: BuildOsiPreviewInput): OsiPreviewD
     ? resolve_osi_document_format_version(view_row.formato_version)
     : 1;
   const distribuir_participantes = Boolean(view_row.distribuir_participantes);
-  const obs_solped = to_str(view_row.observaciones_cliente);
+  const obs_solped_hidden = Boolean(
+    public_cost_mask["osi_content_hidden:obs:base"],
+  );
+  const obs_solped = obs_solped_hidden
+    ? null
+    : to_str(view_row.observaciones_cliente);
   const detalle_servicio =
     format_version === 2 && obs_solped
       ? obs_solped
@@ -513,8 +518,8 @@ export function build_osi_preview_data(input: BuildOsiPreviewInput): OsiPreviewD
     pretensionesOsi: null,
     observacionesSolped:
       format_version === 2
-        ? extra_solped_observaciones(to_str(view_row.observaciones_cliente))
-        : to_str(view_row.observaciones_cliente),
+        ? extra_solped_observaciones(obs_solped)
+        : obs_solped,
     observacionesOsiSolicitud: extract_osi_solicitud_observacion_text(
       to_str(osi_base_row?.observaciones_adicionales_osi),
     ) || null,
