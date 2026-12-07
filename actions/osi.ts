@@ -33,6 +33,14 @@ import type {
   OsiGuiaEnvio,
 } from "@/types/osi";
 import { OSI_STATUS_EJECUTADO_ID } from "@/types/osi";
+import {
+  intersectOptionalIdSets,
+  resolveEffectiveDateFilter,
+  summarizeOsiSessionDates,
+  type EnProcesoStepDateInput,
+  type OsiSessionDatesSummary,
+  type SessionDateRowInput,
+} from "@/lib/consulta-osi-dates";
 
 // --- Server-side memory cache for default page 1 OSI list ---
 interface OsiListCacheEntry {
@@ -132,147 +140,438 @@ async function getPreviewUserContext(supabase: any) {
   };
 }
 
+const OSI_LIST_SELECT_COLUMNS =
+  "id_osi, nro_osi, nombre_empresa, servicio, tipo_servicio, id_ciudad_direccion_ejecucion_efectiva, ejecutivo_negocios, fecha_inicio_real, fecha_fin_real, fecha_emision, participantes_ejecucion, participantes_max_solped, id_estatus, sesiones_ejecucion";
+const OSI_LIST_STATUS_REAGENDADO_ID = 46;
+const POSTGREST_BATCH_SIZE = 1000;
+const POSTGREST_IN_FILTER_LIMIT = 400;
+
+async function fetchAllPaginatedRows<T>(
+  buildQuery: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message?: string; code?: string } | null }>,
+): Promise<{ rows: T[]; error: { message?: string; code?: string } | null }> {
+  const rows: T[] = [];
+  let offset = 0;
+  while (true) {
+    const { data, error } = await buildQuery(offset, offset + POSTGREST_BATCH_SIZE - 1);
+    if (error) return { rows, error };
+    const batch = data || [];
+    rows.push(...batch);
+    if (batch.length < POSTGREST_BATCH_SIZE) break;
+    offset += POSTGREST_BATCH_SIZE;
+  }
+  return { rows, error: null };
+}
+
+async function fetchRescheduledStatusOsiSet(
+  admin: Awaited<ReturnType<typeof createAdminClient>>,
+  supabase: Awaited<ReturnType<typeof createClient>>,
+): Promise<Set<number>> {
+  const [osiRowsRes, sesRowsRes, stepRowsRes] = await Promise.all([
+    fetchAllPaginatedRows<{ id: number }>((from, to) =>
+      supabase
+        .from("ejecucion_osi")
+        .select("id")
+        .eq("id_estatus", OSI_LIST_STATUS_REAGENDADO_ID)
+        .range(from, to),
+    ),
+    fetchAllPaginatedRows<{ id_osi: number }>((from, to) =>
+      admin
+        .from("osi_sesion")
+        .select("id_osi")
+        .is("fecha_ejecutada", null)
+        .or("fecha_reagendada.not.is.null,reagenda_count.gt.0")
+        .range(from, to),
+    ),
+    fetchAllPaginatedRows<{ osi_id: number }>((from, to) =>
+      admin
+        .from("capacitacion_proceso_steps")
+        .select("osi_id")
+        .eq("step_key", "en_proceso")
+        .eq("completed", false)
+        .eq("step_metadata->>is_rescheduled", "true")
+        .range(from, to),
+    ),
+  ]);
+
+  const ids = new Set<number>();
+  for (const r of osiRowsRes.rows) ids.add(r.id);
+  if (!sesRowsRes.error) {
+    for (const r of sesRowsRes.rows) ids.add(r.id_osi);
+  }
+  if (!stepRowsRes.error) {
+    for (const r of stepRowsRes.rows) ids.add(r.osi_id);
+  }
+  return ids;
+}
+
+async function fetchDateFilteredOsiSet(
+  admin: Awaited<ReturnType<typeof createAdminClient>>,
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  type: "planificada" | "reagendada" | "ejecutada",
+  fromDate: string | undefined,
+  toDate: string | undefined,
+): Promise<Set<number>> {
+  const ids = new Set<number>();
+
+  if (type === "planificada") {
+    const [sesRes, viewRes] = await Promise.all([
+      fetchAllPaginatedRows<{ id_osi: number }>((from, to) => {
+        let q = admin.from("osi_sesion").select("id_osi");
+        if (fromDate) q = q.gte("fecha", fromDate);
+        if (toDate) q = q.lte("fecha", toDate);
+        return q.range(from, to);
+      }),
+      fetchAllPaginatedRows<{ id_osi: number }>((from, to) => {
+        let q = supabase
+          .from("v_osi_lista")
+          .select("id_osi")
+          .not("nro_osi", "like", "PEN-%");
+        if (fromDate) q = q.gte("fecha_inicio_real", fromDate);
+        if (toDate) q = q.lte("fecha_inicio_real", toDate);
+        return q.range(from, to);
+      }),
+    ]);
+
+    for (const r of sesRes.rows) ids.add(r.id_osi);
+
+    // Fallback for OSIs without osi_sesion rows (e.g. Servicios Técnicos or legacy rows)
+    const fallbackCandidates = viewRes.rows
+      .map((r) => r.id_osi)
+      .filter((id) => Number.isFinite(id) && !ids.has(id));
+    if (fallbackCandidates.length > 0) {
+      const hasAnySession = new Set<number>();
+      for (let i = 0; i < fallbackCandidates.length; i += POSTGREST_IN_FILTER_LIMIT) {
+        const chunk = fallbackCandidates.slice(i, i + POSTGREST_IN_FILTER_LIMIT);
+        const { data: existingSes } = await admin
+          .from("osi_sesion")
+          .select("id_osi")
+          .in("id_osi", chunk);
+        for (const r of existingSes || []) {
+          hasAnySession.add((r as { id_osi: number }).id_osi);
+        }
+      }
+      for (const id of fallbackCandidates) {
+        if (!hasAnySession.has(id)) ids.add(id);
+      }
+    }
+    return ids;
+  }
+
+  if (type === "reagendada") {
+    const [sesRes, stepRes] = await Promise.all([
+      fetchAllPaginatedRows<{ id_osi: number }>((from, to) => {
+        let q = admin
+          .from("osi_sesion")
+          .select("id_osi")
+          .not("fecha_reagendada", "is", null);
+        if (fromDate) q = q.gte("fecha_reagendada", fromDate);
+        if (toDate) q = q.lte("fecha_reagendada", toDate);
+        return q.range(from, to);
+      }),
+      fetchAllPaginatedRows<{ osi_id: number }>((from, to) => {
+        let q = admin
+          .from("capacitacion_proceso_steps")
+          .select("osi_id")
+          .eq("step_key", "en_proceso")
+          .eq("completed", false)
+          .eq("step_metadata->>is_rescheduled", "true")
+          .not("step_metadata->>new_date", "is", null);
+        if (fromDate) q = q.gte("step_metadata->>new_date", fromDate);
+        if (toDate) q = q.lte("step_metadata->>new_date", toDate);
+        return q.range(from, to);
+      }),
+    ]);
+    if (!sesRes.error) {
+      for (const r of sesRes.rows) ids.add(r.id_osi);
+    }
+    if (!stepRes.error) {
+      for (const r of stepRes.rows) ids.add(r.osi_id);
+    }
+    return ids;
+  }
+
+  // type === "ejecutada"
+  const [sesRes, stepRes] = await Promise.all([
+    fetchAllPaginatedRows<{ id_osi: number }>((from, to) => {
+      let q = admin
+        .from("osi_sesion")
+        .select("id_osi")
+        .not("fecha_ejecutada", "is", null);
+      if (fromDate) q = q.gte("fecha_ejecutada", fromDate);
+      if (toDate) q = q.lte("fecha_ejecutada", toDate);
+      return q.range(from, to);
+    }),
+    fetchAllPaginatedRows<{ osi_id: number }>((from, to) => {
+      let q = admin
+        .from("capacitacion_proceso_steps")
+        .select("osi_id")
+        .eq("step_key", "en_proceso")
+        .eq("completed", true)
+        .not("step_metadata->>fecha_ejecutada", "is", null);
+      if (fromDate) q = q.gte("step_metadata->>fecha_ejecutada", fromDate);
+      if (toDate) q = q.lte("step_metadata->>fecha_ejecutada", toDate);
+      return q.range(from, to);
+    }),
+  ]);
+  if (!sesRes.error) {
+    for (const r of sesRes.rows) ids.add(r.id_osi);
+  }
+  if (!stepRes.error) {
+    for (const r of stepRes.rows) ids.add(r.osi_id);
+  }
+  return ids;
+}
+
+interface OsiListQueryRow {
+  id_osi: number | null;
+  nro_osi: string | null;
+  nombre_empresa: string | null;
+  servicio: string | null;
+  tipo_servicio: string | null;
+  id_ciudad_direccion_ejecucion_efectiva: number | null;
+  ejecutivo_negocios: string | null;
+  fecha_inicio_real: string | null;
+  fecha_fin_real: string | null;
+  fecha_emision: string | null;
+  participantes_ejecucion: number | null;
+  participantes_max_solped: number | null;
+  id_estatus: number | null;
+  sesiones_ejecucion: number | null;
+}
+
+function buildFilteredOsiListQuery(
+  supabase: Awaited<ReturnType<typeof createClient>>,
+  selectColumns: string,
+  filters: OSIListFilters,
+  options?: { count?: "exact" },
+) {
+  let q = supabase
+    .from("v_osi_lista")
+    .select(selectColumns, options)
+    .not("nro_osi", "like", "PEN-%");
+
+  if (filters.tipoServicio === "capacitacion") {
+    q = q.or("tipo_servicio.ilike.%capacitacion%,tipo_servicio.ilike.%capacitación%");
+  } else if (filters.tipoServicio === "servicios_tecnicos") {
+    q = q.or(
+      "tipo_servicio.ilike.%servicios tecnicos%,tipo_servicio.ilike.%servicio tecnico%,tipo_servicio.ilike.%servicios técnicos%,tipo_servicio.ilike.%servicio técnico%",
+    );
+  }
+
+  const trimmedNroOsi = filters.nroOsi
+    ?.replace(/^#|^osi[\s-]*/i, "")
+    .trim();
+  if (trimmedNroOsi) {
+    q = q.ilike("nro_osi", `%${trimmedNroOsi}%`);
+  }
+
+  if (filters.companyName?.trim()) {
+    q = q.ilike("nombre_empresa", `%${filters.companyName.trim()}%`);
+  }
+
+  if (filters.ciudad) {
+    const ciudadId = Number.parseInt(filters.ciudad, 10);
+    if (Number.isFinite(ciudadId)) {
+      q = q.eq("id_ciudad_direccion_ejecucion_efectiva", ciudadId);
+    }
+  }
+
+  if (filters.ejecutivo?.trim()) {
+    q = q.ilike("ejecutivo_negocios", `%${filters.ejecutivo.trim()}%`);
+  }
+
+  if (filters.issueDateFrom) {
+    const fromStr = filters.issueDateFrom.includes("T")
+      ? filters.issueDateFrom
+      : `${filters.issueDateFrom}T00:00:00-04:00`;
+    q = q.gte("fecha_emision", fromStr);
+  }
+
+  if (filters.issueDateTo) {
+    const toStr = filters.issueDateTo.includes("T")
+      ? filters.issueDateTo
+      : `${filters.issueDateTo}T23:59:59.999-04:00`;
+    q = q.lte("fecha_emision", toStr);
+  }
+
+  if (filters.status) {
+    const statusId = Number.parseInt(filters.status, 10);
+    if (Number.isFinite(statusId) && statusId !== OSI_LIST_STATUS_REAGENDADO_ID) {
+      q = q.eq("id_estatus", statusId);
+    }
+  }
+
+  return q;
+}
+
 export async function getOSIList(
   filters: OSIListFilters = {},
   page = 1,
   limit = 20,
 ): Promise<OSIListResult> {
   try {
-    const accessFilter = await getUserOSIAccessFilter();
-    if (accessFilter === "none") return { osis: [], totalCount: 0 };
+    // Start access check concurrently with DB work to avoid an extra
+    // sequential roundtrip on every filter keystroke.
+    const accessFilterPromise = getUserOSIAccessFilter();
+    const [target, supabase] = await Promise.all([
+      peek_dev_db_target(),
+      createClient(),
+    ]);
+
+    const effectiveDateFilter = resolveEffectiveDateFilter(filters);
 
     const isDefaultQuery =
       page === 1 &&
       limit === 20 &&
-      !filters.nroOsi &&
+      !filters.nroOsi?.trim() &&
       !filters.companyName &&
       !filters.ciudad &&
       !filters.ejecutivo &&
-      !filters.dateFrom &&
-      !filters.dateTo &&
-      !filters.executionDateFrom &&
-      !filters.executionDateTo &&
+      !effectiveDateFilter.from &&
+      !effectiveDateFilter.to &&
       !filters.issueDateFrom &&
       !filters.issueDateTo &&
       !filters.status &&
-      !filters.attachmentReceived &&
       !filters.tipoServicio;
 
-    const serverCacheKey = `${accessFilter}`;
     if (isDefaultQuery) {
+      const accessFilter = await accessFilterPromise;
+      if (accessFilter === "none") return { osis: [], totalCount: 0 };
+      const serverCacheKey = `${accessFilter}:${target}`;
       const cached = osiListServerCache.get(serverCacheKey);
       if (cached && Date.now() - cached.timestamp < OSI_LIST_SERVER_CACHE_TTL) {
         return cached.result;
       }
     }
 
-    const supabase = await createClient();
+    const needsIdPreFilter =
+      Boolean(effectiveDateFilter.from || effectiveDateFilter.to) ||
+      filters.status === String(OSI_LIST_STATUS_REAGENDADO_ID);
 
-    // If the attachment-received filter is active, pre-fetch the set of OSI IDs
-    // that have attachment_received=true on an active facilitador assignment,
-    // then constrain the main query to either those IDs ("received") or the
-    // complement ("not_received"). Uses admin client to bypass RLS.
-    let receivedOsiIds: number[] | null = null;
-    if (filters.attachmentReceived) {
-      const admin = await createAdminClient();
-      const { data: receivedRows } = await admin
-        .from("facilitador_osi_assignments")
-        .select("osi_id")
-        .eq("is_active", true)
-        .eq("attachment_received", true);
-      receivedOsiIds = (receivedRows || []).map((r: any) => r.osi_id as number);
+    let includeSet: Set<number> | null = null;
+
+    if (needsIdPreFilter) {
+      const admin = await createAdminClient(target);
+      const [status46Set, dateSet] = await Promise.all([
+        filters.status === String(OSI_LIST_STATUS_REAGENDADO_ID)
+          ? fetchRescheduledStatusOsiSet(admin, supabase)
+          : Promise.resolve(null),
+        effectiveDateFilter.from || effectiveDateFilter.to
+          ? fetchDateFilteredOsiSet(
+              admin,
+              supabase,
+              effectiveDateFilter.type,
+              effectiveDateFilter.from,
+              effectiveDateFilter.to,
+            )
+          : Promise.resolve(null),
+      ]);
+
+      includeSet = intersectOptionalIdSets(status46Set, dateSet);
+
+      if (includeSet !== null && includeSet.size === 0) {
+        return { osis: [], totalCount: 0 };
+      }
     }
 
-    let query = supabase
-      .from("v_osi_lista")
-      .select(
-        "id_osi, nro_osi, nombre_empresa, servicio, tipo_servicio, id_ciudad_direccion_ejecucion_efectiva, ejecutivo_negocios, fecha_inicio_real, fecha_fin_real, fecha_emision, participantes_ejecucion, participantes_max_solped, id_estatus, sesiones_ejecucion",
+    const offset = (page - 1) * limit;
+    let data: OsiListQueryRow[] | null = null;
+    let count: number | null = 0;
+
+    const canUseDirectPostgrestIdFilter =
+      includeSet === null || includeSet.size <= POSTGREST_IN_FILTER_LIMIT;
+
+    if (canUseDirectPostgrestIdFilter) {
+      let query = buildFilteredOsiListQuery(
+        supabase,
+        OSI_LIST_SELECT_COLUMNS,
+        filters,
         { count: "exact" },
       );
 
-    // Exclude pending OSIs (nro_osi starting with PEN-)
-    query = query.not("nro_osi", "like", "PEN-%");
+      if (includeSet !== null) {
+        query = query.in("id_osi", [...includeSet]);
+      }
 
-    // Apply attachment-received filter
-    if (filters.attachmentReceived === "received") {
-      query = query.in("id_osi", receivedOsiIds && receivedOsiIds.length > 0 ? receivedOsiIds : [-1]);
-    } else if (filters.attachmentReceived === "not_received") {
-      query = query.not("id_osi", "in", `(${(receivedOsiIds && receivedOsiIds.length > 0 ? receivedOsiIds : [-1]).join(",")})`);
+      const res = await query
+        .order("fecha_inicio_real", { ascending: false, nullsFirst: false })
+        .order("id_osi", { ascending: false })
+        .range(offset, offset + limit - 1);
+
+      if ((await accessFilterPromise) === "none") {
+        return { osis: [], totalCount: 0 };
+      }
+
+      if (res.error) {
+        if (res.error.code === "PGRST103") {
+          return { osis: [], totalCount: res.count ?? 0 };
+        }
+        console.error("Error fetching OSI list:", res.error);
+        return { osis: [], totalCount: 0, error: res.error.message };
+      }
+
+      data = res.data as unknown as OsiListQueryRow[];
+      count = res.count;
+    } else {
+      // Large ID filter set (>400 IDs): fetch lightweight matching IDs in order,
+      // intersect in memory, and hydrate only the requested page slice.
+      const { rows: idRows, error: idError } = await fetchAllPaginatedRows<{ id_osi: number }>(
+        (from, to) =>
+          buildFilteredOsiListQuery(supabase, "id_osi", filters)
+            .order("fecha_inicio_real", { ascending: false, nullsFirst: false })
+            .order("id_osi", { ascending: false })
+            .range(from, to) as unknown as PromiseLike<{
+            data: { id_osi: number }[] | null;
+            error: { message?: string; code?: string } | null;
+          }>,
+      );
+
+      if ((await accessFilterPromise) === "none") {
+        return { osis: [], totalCount: 0 };
+      }
+
+      if (idError) {
+        console.error("Error fetching OSI list IDs:", idError);
+        return { osis: [], totalCount: 0 };
+      }
+
+      const filteredIds: number[] = [];
+      for (const r of idRows) {
+        if (!Number.isFinite(r.id_osi)) continue;
+        if (includeSet && !includeSet.has(r.id_osi)) continue;
+        filteredIds.push(r.id_osi);
+      }
+
+      count = filteredIds.length;
+      const pageIds = filteredIds.slice(offset, offset + limit);
+      if (pageIds.length === 0) {
+        return { osis: [], totalCount: count };
+      }
+
+      const { data: pageRows, error: pageError } = await supabase
+        .from("v_osi_lista")
+        .select(OSI_LIST_SELECT_COLUMNS)
+        .in("id_osi", pageIds);
+
+      if (pageError) {
+        console.error("Error hydrating OSI page rows:", pageError);
+        return { osis: [], totalCount: 0 };
+      }
+
+      const byId = new Map<number, OsiListQueryRow>(
+        ((pageRows || []) as OsiListQueryRow[])
+          .filter((r): r is OsiListQueryRow & { id_osi: number } => r.id_osi != null)
+          .map((r) => [r.id_osi, r]),
+      );
+      data = pageIds.map((id) => byId.get(id)).filter((r): r is OsiListQueryRow => Boolean(r));
     }
 
-    // Quien entra a Consulta de OSIs ve todas (capacitación y servicios
-    // técnicos). El departamento solo sigue decidiendo acciones puntuales
-    // (lista física, ocultar al cliente), no qué filas aparecen.
-    if (filters.tipoServicio === "capacitacion") {
-      query = query.ilike("tipo_servicio", "%capacitacion%");
-    } else if (filters.tipoServicio === "servicios_tecnicos") {
-      query = query.or("tipo_servicio.ilike.%servicios tecnicos%,tipo_servicio.ilike.%servicio tecnico%");
-    }
+    const accessFilter = await accessFilterPromise;
+    if (accessFilter === "none") return { osis: [], totalCount: 0 };
+    if (!data || data.length === 0) return { osis: [], totalCount: count || 0 };
+    const serverCacheKey = `${accessFilter}:${target}`;
 
-    // Apply filters
-    if (filters.nroOsi) {
-      query = query.ilike("nro_osi", `%${filters.nroOsi}%`);
-    }
-
-    if (filters.companyName) {
-      query = query.ilike("nombre_empresa", `%${filters.companyName}%`);
-    }
-
-    if (filters.ciudad) {
-      query = query.eq("id_ciudad_direccion_ejecucion_efectiva", parseInt(filters.ciudad));
-    }
-
-    if (filters.ejecutivo) {
-      query = query.ilike("ejecutivo_negocios", `%${filters.ejecutivo}%`);
-    }
-
-    const execFrom = filters.executionDateFrom || filters.dateFrom;
-    const execTo = filters.executionDateTo || filters.dateTo;
-
-    if (execFrom) {
-      query = query.gte("fecha_inicio_real", execFrom);
-    }
-
-    if (execTo) {
-      query = query.lte("fecha_inicio_real", execTo);
-    }
-
-    if (filters.issueDateFrom) {
-      const fromStr = filters.issueDateFrom.includes("T")
-        ? filters.issueDateFrom
-        : `${filters.issueDateFrom}T00:00:00-04:00`;
-      query = query.gte("fecha_emision", fromStr);
-    }
-
-    if (filters.issueDateTo) {
-      const toStr = filters.issueDateTo.includes("T")
-        ? filters.issueDateTo
-        : `${filters.issueDateTo}T23:59:59.999-04:00`;
-      query = query.lte("fecha_emision", toStr);
-    }
-
-    if (filters.status) {
-      query = query.eq("id_estatus", parseInt(filters.status));
-    }
-
-    // Pagination
-    const offset = (page - 1) * limit;
-    query = query.range(offset, offset + limit - 1);
-
-    // Sort by fecha_inicio_real descending
-    const { data, error, count } = await query.order("fecha_inicio_real", {
-      ascending: false,
-      nullsFirst: false,
-    });
-
-    if (error) {
-      console.error("Error fetching OSI list:", error);
-      return { osis: [], totalCount: 0 };
-    }
-
-    // Fetch statuses, city names, and visibility flags in parallel.
-    // Statuses are cached per-request; cities and visibility depend on the
-    // page data but can run concurrently with each other.
+    // Fetch statuses, city names, visibility flags, sessions, notes, guides, and comments in parallel.
     const cityIds = (data || [])
       .map((osi: any) => osi.id_ciudad_direccion_ejecucion_efectiva)
       .filter((id: number | null) => id !== null);
@@ -281,10 +580,20 @@ export async function getOSIList(
       .map((osi: any) => osi.id_osi)
       .filter((id: number | null) => id !== null) as number[];
 
-    const adminClientPromise = pageOsiIds.length > 0 ? createAdminClient() : null;
+    const adminClientPromise = pageOsiIds.length > 0 ? createAdminClient(target) : null;
 
-    const [statuses, cityResult, visibleOsiIds, sesionesProgramadasResult, attachmentResult, notasResult, guiasResult, comentariosResumen, certificadosPorOsi] = await Promise.all([
-      getOSIStatuses(await peek_dev_db_target()),
+    const [
+      statuses,
+      cityResult,
+      visibleOsiIds,
+      sesionesProgramadasResult,
+      osiSesionesResult,
+      notasResult,
+      stepsResult,
+      comentariosResumen,
+      certificadosPorOsi,
+    ] = await Promise.all([
+      getOSIStatuses(target),
       uniqueCityIds.length > 0
         ? supabase
             .from("cat_ciudades")
@@ -299,14 +608,25 @@ export async function getOSIList(
             .in("id", pageOsiIds)
         : Promise.resolve({ data: null }),
       adminClientPromise
-        ? adminClientPromise.then((admin) =>
-            admin
-              .from("facilitador_osi_assignments")
-              .select("osi_id, attachment_received, attachment_received_at, attachment_received_by")
-              .in("osi_id", pageOsiIds)
-              .eq("is_active", true)
-          )
-        : Promise.resolve({ data: null }),
+        ? adminClientPromise.then(async (admin) => {
+            const withExec = await admin
+              .from("osi_sesion")
+              .select("id_osi, nro_sesion, fecha, fecha_reagendada, reagenda_count, fecha_ejecutada")
+              .in("id_osi", pageOsiIds)
+              .order("nro_sesion", { ascending: true });
+            if (!withExec.error) return withExec.data || [];
+            if (!is_missing_column_error(withExec.error)) {
+              console.error("Error fetching osi_sesion summary for list:", withExec.error);
+              return [];
+            }
+            const base = await admin
+              .from("osi_sesion")
+              .select("id_osi, nro_sesion, fecha")
+              .in("id_osi", pageOsiIds)
+              .order("nro_sesion", { ascending: true });
+            return base.data || [];
+          })
+        : Promise.resolve([]),
       adminClientPromise
         ? adminClientPromise.then(async (admin) => {
             const { data: notas } = await admin
@@ -346,10 +666,9 @@ export async function getOSIList(
         ? adminClientPromise.then(async (admin) => {
             const { data: stepRows } = await admin
               .from("capacitacion_proceso_steps")
-              .select("osi_id, nro_sesion, notes, step_metadata, completed_at")
+              .select("osi_id, nro_sesion, step_key, completed, notes, step_metadata, completed_at")
               .in("osi_id", pageOsiIds)
-              .eq("step_key", "sobre_enviado_zoom")
-              .eq("completed", true);
+              .in("step_key", ["sobre_enviado_zoom", "en_proceso"]);
             return { data: stepRows || [] };
           })
         : Promise.resolve({ data: [] }),
@@ -371,14 +690,11 @@ export async function getOSIList(
       sessionCountMap.set(osiId, Array.isArray(sesiones) ? sesiones.length : 0);
     }
 
-    // Map attachment-received state by osi_id
-    const attachmentByOsi = new Map<number, { received: boolean; at: string | null; by: string | null }>();
-    for (const row of (attachmentResult as any)?.data || []) {
-      attachmentByOsi.set(row.osi_id, {
-        received: !!row.attachment_received,
-        at: row.attachment_received_at ?? null,
-        by: row.attachment_received_by ?? null,
-      });
+    const sessionsByOsiId = new Map<number, SessionDateRowInput[]>();
+    for (const s of osiSesionesResult as Array<SessionDateRowInput & { id_osi: number }>) {
+      const list = sessionsByOsiId.get(s.id_osi) || [];
+      list.push(s);
+      sessionsByOsiId.set(s.id_osi, list);
     }
 
     // Map notas by osi_id
@@ -389,27 +705,50 @@ export async function getOSIList(
       notasByOsi.set(n.osiId, existing);
     }
 
-    // Map tracking / guia info by osi_id
+    // Map tracking / guia info and en_proceso reschedule/execution metadata by osi_id
     const guiasByOsi = new Map<number, OsiGuiaEnvio[]>();
-    for (const row of ((guiasResult as any)?.data || [])) {
-      const meta = (row.step_metadata as Record<string, unknown>) || {};
-      const guia = ((meta.guia as string) || (row.notes as string) || "").trim();
-      if (!guia) continue;
+    const enProcesoStepsByOsi = new Map<number, EnProcesoStepDateInput[]>();
+    for (const row of ((stepsResult as any)?.data || [])) {
       const osiId = row.osi_id as number;
-      const list = guiasByOsi.get(osiId) || [];
-      list.push({
-        nro_sesion: row.nro_sesion as number,
-        guia,
-        fecha: (row.completed_at as string) || null,
-      });
-      guiasByOsi.set(osiId, list);
+      if (row.step_key === "sobre_enviado_zoom" && row.completed === true) {
+        const meta = (row.step_metadata as Record<string, unknown>) || {};
+        const guia = ((meta.guia as string) || (row.notes as string) || "").trim();
+        if (!guia) continue;
+        const list = guiasByOsi.get(osiId) || [];
+        list.push({
+          nro_sesion: row.nro_sesion as number,
+          guia,
+          fecha: (row.completed_at as string) || null,
+        });
+        guiasByOsi.set(osiId, list);
+      } else if (row.step_key === "en_proceso") {
+        const list = enProcesoStepsByOsi.get(osiId) || [];
+        list.push({
+          nro_sesion: row.nro_sesion as number,
+          completed: Boolean(row.completed),
+          step_metadata: (row.step_metadata as Record<string, unknown> | null) ?? null,
+        });
+        enProcesoStepsByOsi.set(osiId, list);
+      }
     }
 
     const enrichedOSIs: OSIListItem[] = (data || []).map((osi: any) => {
       const status = osi.id_estatus ? statusMap.get(osi.id_estatus) : null;
-      const attachment = osi.id_osi ? attachmentByOsi.get(osi.id_osi) : undefined;
       const osiGuias = osi.id_osi ? guiasByOsi.get(osi.id_osi) ?? [] : [];
       const nroGuiaZoom = osiGuias.length > 0 ? osiGuias.map((g) => g.guia).join(", ") : null;
+      const osiSessions = osi.id_osi ? sessionsByOsiId.get(osi.id_osi) ?? [] : [];
+      const osiSteps = osi.id_osi ? enProcesoStepsByOsi.get(osi.id_osi) ?? [] : [];
+      const dateSummary: OsiSessionDatesSummary = summarizeOsiSessionDates({
+        sessions: osiSessions,
+        steps: osiSteps,
+        fallbackInicio: osi.fecha_inicio_real,
+        fallbackFin: osi.fecha_fin_real,
+      });
+      const programadasCount = osi.id_osi ? (sessionCountMap.get(osi.id_osi) ?? 0) : 0;
+      const totalSesiones = osi.id_osi
+        ? Math.max(programadasCount, osiSessions.length)
+        : null;
+
       return {
         id_osi: osi.id_osi,
         nro_osi: osi.nro_osi,
@@ -423,16 +762,14 @@ export async function getOSIList(
         fecha_inicio_real: osi.fecha_inicio_real,
         fecha_fin_real: osi.fecha_fin_real,
         fecha_emision: osi.fecha_emision,
+        ...dateSummary,
         participantes: osi.participantes_ejecucion ?? osi.participantes_max_solped ?? null,
         id_estatus: osi.id_estatus,
         status_name: status?.nombre_estado || "Desconocido",
         status_color: status?.color_hex || "#9CA3AF",
         oculto_para_cliente: osi.id_osi ? !visibleOsiIds.has(osi.id_osi) : true,
         sesiones_ejecucion: osi.sesiones_ejecucion ?? null,
-        total_sesiones: osi.id_osi ? (sessionCountMap.get(osi.id_osi) ?? 0) : null,
-        attachment_received: attachment?.received ?? false,
-        attachment_received_at: attachment?.at ?? null,
-        attachment_received_by: attachment?.by ?? null,
+        total_sesiones: totalSesiones,
         notas: osi.id_osi ? notasByOsi.get(osi.id_osi) ?? [] : [],
         nro_guia_zoom: nroGuiaZoom,
         guias_envio: osiGuias,
@@ -456,7 +793,11 @@ export async function getOSIList(
     return finalResult;
   } catch (err) {
     console.error("Unexpected error in getOSIList:", err);
-    return { osis: [], totalCount: 0 };
+    return {
+      osis: [],
+      totalCount: 0,
+      error: err instanceof Error ? err.message : "Error inesperado al consultar OSIs",
+    };
   }
 }
 
@@ -471,31 +812,35 @@ const getOSIListFilterOptionsCached = unstable_cache(
 
     const supabase = await createAdminClient(target);
 
-    // Single view scan for companies, ejecutivos, and city IDs (was 3 separate
-    // scans of the 8-join view — consolidating into 1 cuts ~66% of the time).
-    // Same set for every department: the list is not split by tipo_servicio.
-    const viewQuery = supabase
-      .from("v_osi_lista")
-      .select("id_empresa, nombre_empresa, ejecutivo_negocios, id_ciudad_direccion_ejecucion_efectiva")
-      .not("nro_osi", "like", "PEN-%");
-
-    const [viewResult, statuses] = await Promise.all([
-      viewQuery,
+    // Paginate v_osi_lista in batches so we don't hit PostgREST's 1000-row cap
+    // and silently drop companies/ejecutivos/cities.
+    const [viewRes, statuses] = await Promise.all([
+      fetchAllPaginatedRows<{
+        id_empresa: number | null;
+        nombre_empresa: string | null;
+        ejecutivo_negocios: string | null;
+        id_ciudad_direccion_ejecucion_efectiva: number | null;
+      }>((from, to) =>
+        supabase
+          .from("v_osi_lista")
+          .select("id_empresa, nombre_empresa, ejecutivo_negocios, id_ciudad_direccion_ejecucion_efectiva")
+          .not("nro_osi", "like", "PEN-%")
+          .order("id_osi", { ascending: false })
+          .range(from, to),
+      ),
       getOSIStatuses(target),
     ]);
 
-    const viewRows = viewResult.data || [];
+    const viewRows = viewRes.rows;
 
     // Dedupe companies by nombre_empresa so that every distinct office name
     // appears as a selectable option (e.g. multiple Coca-Cola offices that
-    // share the same id_empresa but have different display names). The list
-    // filter uses ILIKE on nombre_empresa, not id_empresa, so id_empresa is
-    // only retained for type compatibility (first one seen per name).
+    // share the same id_empresa but have different display names).
     const companyMap = new Map<string, { id_empresa: number; nombre_empresa: string }>();
     for (const r of viewRows) {
       const nombre = r.nombre_empresa?.trim();
       if (nombre && r.id_empresa != null && !companyMap.has(nombre)) {
-        companyMap.set(nombre, { id_empresa: r.id_empresa, nombre_empresa: r.nombre_empresa });
+        companyMap.set(nombre, { id_empresa: r.id_empresa, nombre_empresa: r.nombre_empresa! });
       }
     }
     const companies = [...companyMap.values()].sort((a, b) =>
@@ -504,15 +849,15 @@ const getOSIListFilterOptionsCached = unstable_cache(
 
     // Dedupe ejecutivos from the single result set
     const ejecutivos = [...new Set(
-      viewRows.map((r: any) => r.ejecutivo_negocios).filter(Boolean),
-    )].sort() as string[];
+      viewRows.map((r) => r.ejecutivo_negocios).filter((e): e is string => Boolean(e)),
+    )].sort();
 
     // Dedupe city IDs from the single result set
     const uniqueCityIds = [...new Set(
       viewRows
-        .map((r: any) => r.id_ciudad_direccion_ejecucion_efectiva)
-        .filter(Boolean),
-    )] as number[];
+        .map((r) => r.id_ciudad_direccion_ejecucion_efectiva)
+        .filter((id): id is number => id != null),
+    )];
 
     // Fetch city names for the city IDs (separate small query on cat_ciudades)
     let cityOptions: { id: number; nombre_ciudad: string }[] = [];
@@ -953,27 +1298,6 @@ export async function canHideOSIFromClient(): Promise<boolean> {
   return getCachedCanHideOSIFromClient();
 }
 
-// True when the current user belongs to the capacitacion department OR is a
-// superadmin/admin (global role). Used to gate the "lista física recibida"
-// toggle so only capacitacion users (and superadmins) can see/use it on the
-// Consulta de OSIs page.
-export async function canToggleOSIAttachment(): Promise<boolean> {
-  try {
-    // Only capacitacion department users and global superadmins can see/use
-    // the "lista física recibida" toggle. We intentionally do NOT bypass for
-    // the "admin" role (unlike canHideOSIFromClient): getUserRole() treats
-    // app-level admins in any app as "admin", which would wrongly grant the
-    // toggle to servicios tecnicos (and other department) app-admins.
-    const globalRole = (await getUserRole()).toLowerCase();
-    if (globalRole === "superadmin") return true;
-
-    const filter = await getUserOSIAccessFilter();
-    return filter === "capacitacion";
-  } catch {
-    return false;
-  }
-}
-
 export async function setOSIHiddenForClient(
   osiId: number,
   hidden: boolean,
@@ -1026,75 +1350,10 @@ export async function setOSIHiddenForClient(
       return { success: false, error: "Error al actualizar la visibilidad" };
     }
 
+    await clearOsiListServerCache();
     return { success: true };
   } catch (err) {
     console.error("Unexpected error in setOSIHiddenForClient:", err);
-    return { success: false, error: "Error inesperado" };
-  }
-}
-
-// ─── Attachment received toggle ("Lista física recibida") ───
-
-export async function toggleOSIAttachmentReceived(
-  osiId: number,
-): Promise<{ success: boolean; attachment_received?: boolean; error?: string }> {
-  if (!Number.isFinite(osiId) || osiId <= 0) {
-    return { success: false, error: "OSI inválido" };
-  }
-  try {
-    // Only capacitacion users can toggle the attachment-received flag.
-    const canToggle = await canToggleOSIAttachment();
-    if (!canToggle) {
-      return {
-        success: false,
-        error: "Solo el departamento de capacitación puede marcar listas físicas",
-      };
-    }
-
-    const supabase = await createClient();
-    const { data: { user } } = await supabase.auth.getUser();
-    const userId = user?.id ?? null;
-
-    // Use admin client for the assignment lookup + update to avoid RLS.
-    const admin = await createAdminClient();
-
-    const { data: assignment, error: findError } = await admin
-      .from("facilitador_osi_assignments")
-      .select("id, attachment_received")
-      .eq("osi_id", osiId)
-      .eq("is_active", true)
-      .maybeSingle();
-
-    if (findError) {
-      console.error("Error finding active assignment for attachment flag:", findError);
-      return { success: false, error: "Error al buscar la asignación" };
-    }
-
-    if (!assignment) {
-      return { success: false, error: "No hay facilitador asignado a esta OSI" };
-    }
-
-    const currentlyReceived = !!assignment.attachment_received;
-    const newReceived = !currentlyReceived;
-
-    const { error: updateError } = await admin
-      .from("facilitador_osi_assignments")
-      .update({
-        attachment_received: newReceived,
-        attachment_received_at: newReceived ? new Date().toISOString() : null,
-        attachment_received_by: newReceived ? userId : null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", assignment.id);
-
-    if (updateError) {
-      console.error("Error toggling attachment_received flag:", updateError);
-      return { success: false, error: "Error al actualizar el estado" };
-    }
-
-    return { success: true, attachment_received: newReceived };
-  } catch (err) {
-    console.error("Unexpected error in toggleOSIAttachmentReceived:", err);
     return { success: false, error: "Error inesperado" };
   }
 }
@@ -1155,7 +1414,7 @@ export async function updateOSIStatus(
 }
 
 const OSI_SESION_SELECT_WITH_EXEC =
-  "id, id_osi, nro_sesion, fecha, hora_inicio, hora_fin, fecha_ejecutada, hora_ejecutada, ejecutada_en_fecha_planificada, fecha_reagendada, hora_reagendada";
+  "id, id_osi, nro_sesion, fecha, hora_inicio, hora_fin, fecha_ejecutada, hora_ejecutada, ejecutada_en_fecha_planificada, fecha_reagendada, hora_reagendada, reagenda_count";
 const OSI_SESION_SELECT_BASE =
   "id, id_osi, nro_sesion, fecha, hora_inicio, hora_fin";
 
@@ -1321,6 +1580,9 @@ export async function getOSISessions(osiId: number): Promise<OSISession[]> {
           : null,
         hora_reagendada: exec
           ? ((exec.hora_reagendada as string | null) ?? null)
+          : null,
+        reagenda_count: exec
+          ? ((exec.reagenda_count as number | null) ?? null)
           : null,
         id_estatus: statusId,
         salon: salonBySesion.get(s.nro_sesion as number) ?? null,

@@ -4,6 +4,7 @@ import { useState, Fragment } from "react";
 import Link from "next/link";
 import type { OSIListItem, OSIStatusOption, OSISession, OsiNota } from "@/types/osi";
 import { OSI_STATUS_EJECUTADO_ID } from "@/types/osi";
+import { formatOsiTableDate } from "@/lib/consulta-osi-dates";
 import { formatTimeAmPmEsVe } from "@sha/osi-formato";
 import { getOSISessions, checkAllSessionsFinal } from "@/actions/osi";
 import SessionExecutionModal, {
@@ -14,7 +15,7 @@ import OSICommentsBadge from "./OSICommentsBadge";
 import { CasillaOSI, CasillaTodasOSI, type SeleccionOSI } from "./OSICasillaSeleccion";
 import OSINotasModal from "./OSINotasModal";
 import OSIGuiaModal from "./OSIGuiaModal";
-import { Eye, FileText, Loader2, ChevronDown, ChevronRight, MessageSquare, CheckCircle2, EyeOff, Eye as EyeShow, Paperclip, Pencil, StickyNote, Star, Truck, Award } from "lucide-react";
+import { FileText, Loader2, ChevronDown, ChevronRight, MessageSquare, CheckCircle2, EyeOff, Eye as EyeShow, Pencil, StickyNote, Star, Truck, Award } from "lucide-react";
 import { GenerateSurveyModal } from "@/features/satisfaccion-clientes/components/GenerateSurveyModal";
 
 interface OSITableProps {
@@ -33,8 +34,6 @@ interface OSITableProps {
   ) => Promise<{ success: boolean; error?: string }>;
   canHideForClient?: boolean;
   onToggleHidden?: (osi: OSIListItem, hidden: boolean) => Promise<{ success: boolean; error?: string }>;
-  canToggleAttachment?: boolean;
-  onToggleAttachment?: (osi: OSIListItem) => Promise<{ success: boolean; error?: string }>;
   canAccessSatisfaccion?: boolean;
   onNotasUpdated?: (osiId: number, updatedNotas: OsiNota[]) => void;
   seleccion?: SeleccionOSI;
@@ -67,8 +66,6 @@ export default function OSITable({
   onSessionStatusChange,
   canHideForClient,
   onToggleHidden,
-  canToggleAttachment,
-  onToggleAttachment,
   canAccessSatisfaccion = false,
   onNotasUpdated,
   seleccion,
@@ -82,7 +79,6 @@ export default function OSITable({
   const [sessionStatusLoading, setSessionStatusLoading] = useState<number | null>(null);
   const [allFinalBanner, setAllFinalBanner] = useState<Record<number, boolean>>({});
   const [hideLoadingId, setHideLoadingId] = useState<number | null>(null);
-  const [attachmentLoadingId, setAttachmentLoadingId] = useState<number | null>(null);
   const [surveyModalOsi, setSurveyModalOsi] = useState<OSIListItem | null>(null);
   const [executionModalSessions, setExecutionModalSessions] = useState<OSISession[]>([]);
   const [executionModalOsi, setExecutionModalOsi] = useState<OSIListItem | null>(null);
@@ -91,13 +87,37 @@ export default function OSITable({
   const [executionModalMode, setExecutionModalMode] = useState<"execute" | "edit">(
     "execute",
   );
-  const formatDate = (dateString: string | null) => {
-    if (!dateString) return "-";
-    return new Date(dateString + "T00:00:00").toLocaleDateString("es-ES", {
-      day: "2-digit",
-      month: "short",
-      year: "numeric",
-    });
+  const formatDate = (dateString: string | null | undefined) =>
+    formatOsiTableDate(dateString);
+
+  const renderDateRange = (
+    start: string | null | undefined,
+    end: string | null | undefined,
+    toneClass = "text-gray-700",
+  ) => {
+    if (!start && !end) {
+      return <span className="text-[11px] text-gray-400">-</span>;
+    }
+    const effectiveStart = start ?? end!;
+    const effectiveEnd = end ?? start!;
+    if (effectiveStart === effectiveEnd) {
+      return (
+        <span className={`text-[11px] leading-tight whitespace-nowrap ${toneClass}`}>
+          {formatDate(effectiveStart)}
+        </span>
+      );
+    }
+    const startLabel = formatDate(effectiveStart);
+    const endLabel = formatDate(effectiveEnd);
+    return (
+      <div
+        className={`text-[11px] leading-tight whitespace-normal ${toneClass}`}
+        title={`${startLabel} al ${endLabel}`}
+      >
+        <div className="whitespace-nowrap">{startLabel}</div>
+        <div className="text-[10px] opacity-75 whitespace-nowrap">al {endLabel}</div>
+      </div>
+    );
   };
   const getStatusInfo = (statusId: number | null) => {
     if (!statusId) return { name: "Sin estado", color: "#9CA3AF" };
@@ -141,6 +161,19 @@ export default function OSITable({
 
   const formatPlannedDate = (session: OSISession) =>
     formatSessionDateTime(session.fecha, session.hora_inicio, "-");
+
+  const formatRescheduledDate = (session: OSISession) => {
+    if (session.fecha_reagendada) {
+      return formatSessionDateTime(
+        session.fecha_reagendada,
+        session.hora_reagendada ?? session.hora_inicio,
+      );
+    }
+    if ((session.reagenda_count ?? 0) > 0 && !session.fecha_ejecutada) {
+      return "Por confirmar";
+    }
+    return "—";
+  };
 
   const openExecutionModal = (
     sessions: OSISession[],
@@ -362,16 +395,6 @@ export default function OSITable({
     }
   };
 
-  const handleToggleAttachment = async (osi: OSIListItem) => {
-    if (!osi.id_osi || !onToggleAttachment) return;
-    setAttachmentLoadingId(osi.id_osi);
-    try {
-      await onToggleAttachment(osi);
-    } finally {
-      setAttachmentLoadingId(null);
-    }
-  };
-
   if (loading && (!osis || osis.length === 0)) {
     return (
       <div className="bg-white rounded-lg shadow-sm border border-gray-200 p-8">
@@ -410,49 +433,52 @@ export default function OSITable({
           <div className="h-full bg-blue-600 animate-pulse" style={{ width: "40%" }} />
         </div>
       )}
-      <table className="w-full">
+      <table className="w-full min-w-[920px] table-fixed">
         <thead className="bg-gray-50 border-b border-gray-200">
           <tr>
-            <th className="px-2 py-2 w-8"><CasillaTodasOSI seleccion={seleccion} ids={osis.map((o) => o.id_osi).filter((id): id is number => !!id)} /></th>
-            <th className="px-2 py-2 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+            <th className="px-1 py-2 w-11"><CasillaTodasOSI seleccion={seleccion} ids={osis.map((o) => o.id_osi).filter((id): id is number => !!id)} /></th>
+            <th className="px-1 py-2 w-[66px] text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">
               OSI
             </th>
-            <th className="px-2 py-2 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wider min-w-0">
+            <th className="px-1.5 py-2 text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide">
               Empresa
             </th>
-            <th className="px-2 py-2 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wider min-w-0">
+            <th className="px-1.5 py-2 text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide">
               Servicio
             </th>
-            <th className="px-2 py-2 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+            <th className="px-1 py-2 w-[72px] text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">
               Ciudad
             </th>
-            <th className="px-2 py-2 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wider min-w-0">
+            <th className="px-1 py-2 w-[78px] text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">
               Ejecutivo
             </th>
-            <th className="px-2 py-2 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
-              F. Inicio
+            <th className="px-1 py-2 w-[70px] text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap" title="Fecha de emisión de la OSI">
+              F. Emisión
             </th>
-            <th className="px-2 py-2 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
-              F. Fin
+            <th className="px-1 py-2 w-[70px] text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap" title="Fecha planificada">
+              F. Planif.
             </th>
-            <th className="px-2 py-2 text-center text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+            <th className="px-1 py-2 w-[70px] text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap" title="Fecha reagendada">
+              F. Reag.
+            </th>
+            <th className="px-1 py-2 w-[70px] text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap" title="Fecha ejecutada">
+              F. Ejec.
+            </th>
+            <th className="px-0.5 py-2 w-[36px] text-center text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap" title="Participantes">
               Part.
             </th>
-            <th className="px-2 py-2 text-center text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+            <th className="px-0.5 py-2 w-[32px] text-center text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap" title="Sesiones">
               Ses.
             </th>
-            <th className="px-2 py-2 text-left text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+            <th className="px-1 py-2 w-[82px] text-left text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">
               Estado
             </th>
-            <th className="px-2 py-2 text-center text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
-              Notas
-            </th>
-            <th className="px-2 py-2 text-center text-[11px] font-semibold text-gray-600 uppercase tracking-wider whitespace-nowrap">
+            <th className="px-1 py-2 w-[78px] text-center text-[10px] font-semibold text-gray-600 uppercase tracking-wide whitespace-nowrap">
               Acción
             </th>
           </tr>
         </thead>
-        <tbody className="divide-y divide-gray-100">
+        <tbody className={`divide-y divide-gray-100 transition-opacity ${fetching ? "opacity-60" : ""}`}>
           {osis.map((osi, index) => {
             const isSelected = selectedOSI?.id_osi === osi.id_osi && selectedOSI?.nro_osi === osi.nro_osi;
             const isExpanded = expandedOSIId === osi.id_osi;
@@ -466,28 +492,31 @@ export default function OSITable({
                   : "hover:bg-blue-50 border-l-transparent"
               }`}
             >
-              <td className="px-2 py-2 w-8 whitespace-nowrap">
-                <CasillaOSI seleccion={seleccion} id={osi.id_osi} />
-                {osi.id_osi && osi.total_sesiones !== null && osi.total_sesiones >= 1 && (
-                  <button
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      handleToggleExpand(osi.id_osi!);
-                    }}
-                    className="p-0.5 rounded hover:bg-gray-200 transition-colors"
-                    title={isExpanded ? "Contraer sesiones" : "Expandir sesiones"}
-                  >
-                    {isExpanded ? (
-                      <ChevronDown className="h-3.5 w-3.5 text-gray-500" />
-                    ) : (
-                      <ChevronRight className="h-3.5 w-3.5 text-gray-400" />
-                    )}
-                  </button>
-                )}
+              <td className="px-1 py-2 w-11 whitespace-nowrap">
+                <div className="inline-flex items-center gap-0.5">
+                  <CasillaOSI seleccion={seleccion} id={osi.id_osi} />
+                  {osi.id_osi && osi.total_sesiones !== null && osi.total_sesiones >= 1 && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        handleToggleExpand(osi.id_osi!);
+                      }}
+                      className="p-0.5 rounded hover:bg-gray-200 transition-colors cursor-pointer"
+                      title={isExpanded ? "Contraer sesiones" : "Expandir sesiones"}
+                    >
+                      {isExpanded ? (
+                        <ChevronDown className="h-3.5 w-3.5 text-gray-500" />
+                      ) : (
+                        <ChevronRight className="h-3.5 w-3.5 text-gray-400" />
+                      )}
+                    </button>
+                  )}
+                </div>
               </td>
-              <td className="px-2 py-2">
-                <div className="flex items-center gap-1.5 flex-wrap">
-                  <span className="text-sm font-semibold text-gray-900 whitespace-nowrap">
+              <td className="px-1 py-2 w-[66px]">
+                <div className="flex flex-col items-start gap-0.5">
+                  <span className="text-xs font-semibold text-gray-900 whitespace-nowrap">
                     {osi.nro_osi || "-"}
                   </span>
                   {isHidden && (
@@ -496,22 +525,13 @@ export default function OSITable({
                       Oculto
                     </span>
                   )}
-                  {osi.attachment_received && (
-                    <span
-                      title={`Lista física recibida${osi.attachment_received_at ? ` el ${new Date(osi.attachment_received_at).toLocaleDateString("es-ES")}` : ""}`}
-                      className="inline-flex items-center gap-0.5 px-1 py-px rounded text-[8px] font-bold uppercase tracking-wide bg-amber-100 text-amber-700 whitespace-nowrap leading-none"
-                    >
-                      <Paperclip className="h-2 w-2 shrink-0" />
-                      Recibida
-                    </span>
-                  )}
                   {(osi.certificados_count ?? 0) > 0 && (
                     <span
                       title={osi.certificados_count === 1 ? "1 certificado listo" : `${osi.certificados_count} certificados listos`}
                       className="inline-flex items-center gap-0.5 px-1 py-px rounded text-[8px] font-bold uppercase tracking-wide bg-amber-100 text-amber-800 whitespace-nowrap leading-none"
                     >
                       <Award className="h-2 w-2 shrink-0" />
-                      Certificado
+                      Cert.
                     </span>
                   )}
                   {osi.nro_guia_zoom && (
@@ -522,72 +542,116 @@ export default function OSITable({
                         setGuiaModalOsi(osi);
                       }}
                       title={`Guía de envío Zoom: ${osi.nro_guia_zoom} — Clic para ver detalles`}
-                      className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 hover:border-indigo-300 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-0.5 px-1 py-0.5 rounded text-[8px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70 hover:bg-indigo-100 hover:border-indigo-300 transition-colors cursor-pointer max-w-full truncate"
                     >
                       <Truck className="h-2.5 w-2.5 text-indigo-600 shrink-0" />
-                      <span className="font-mono">{osi.nro_guia_zoom}</span>
+                      <span className="font-mono truncate">{osi.nro_guia_zoom}</span>
                     </button>
                   )}
                 </div>
               </td>
-              <td className="px-2 py-2 min-w-0">
-                <span className="text-sm text-gray-700 truncate block max-w-[100px]">
+              <td className="px-1.5 py-2">
+                <span className="text-xs text-gray-800 whitespace-normal break-words leading-tight block">
                   {osi.nombre_empresa || "-"}
                 </span>
               </td>
-              <td className="px-2 py-2 min-w-0">
+              <td className="px-1.5 py-2">
                 <div className="flex flex-col min-w-0">
-                  <span className="text-sm text-gray-900 truncate max-w-[120px]">
+                  <span
+                    className="text-xs text-gray-900 whitespace-normal break-words leading-tight block"
+                    title={osi.servicio || undefined}
+                  >
                     {osi.servicio || "-"}
                   </span>
                   {osi.tipo_servicio && (
-                    <span className="text-[10px] text-gray-500 truncate max-w-[120px]">
+                    <span className="text-[10px] text-gray-500 truncate">
                       {osi.tipo_servicio}
                     </span>
                   )}
                 </div>
               </td>
-              <td className="px-2 py-2">
-                <span className="text-sm text-gray-700 truncate block max-w-[80px]">
+              <td className="px-1 py-2 w-[72px]">
+                <span className="text-[11px] text-gray-700 whitespace-normal break-words leading-tight block">
                   {osi.ciudad_ejecucion || "-"}
                 </span>
               </td>
-              <td className="px-2 py-2 min-w-0">
-                <span className="text-sm text-gray-700 truncate block max-w-[80px]">
+              <td className="px-1 py-2 w-[78px]">
+                <span className="text-[11px] text-gray-700 whitespace-normal break-words leading-tight block">
                   {osi.ejecutivo_negocios || "-"}
                 </span>
               </td>
-              <td className="px-2 py-2 whitespace-nowrap">
-                <span className="text-xs text-gray-700">
-                  {formatDate(osi.fecha_inicio_real)}
+              <td className="px-1 py-2 w-[70px] whitespace-nowrap">
+                <span className="text-[11px] text-gray-600">
+                  {formatDate(osi.fecha_emision)}
                 </span>
               </td>
-              <td className="px-2 py-2 whitespace-nowrap">
-                <span className="text-xs text-gray-700">
-                  {formatDate(osi.fecha_fin_real)}
-                </span>
+              <td className="px-1 py-2 w-[70px]">
+                {renderDateRange(
+                  osi.fecha_planificada_inicio ?? osi.fecha_inicio_real,
+                  osi.fecha_planificada_fin ?? osi.fecha_fin_real,
+                  "text-gray-700",
+                )}
               </td>
-              <td className="px-2 py-2 text-center">
-                <span className="text-sm text-gray-700">
+              <td className="px-1 py-2 w-[70px]">
+                {osi.fecha_reagendada_inicio ? (
+                  <div>
+                    {renderDateRange(
+                      osi.fecha_reagendada_inicio,
+                      osi.fecha_reagendada_fin,
+                      "text-violet-700 font-medium",
+                    )}
+                    {osi.reagendada_por_confirmar && (
+                      <div className="text-[9.5px] text-violet-600 leading-tight">+ por conf.</div>
+                    )}
+                  </div>
+                ) : osi.reagendada_por_confirmar ? (
+                  <span className="inline-flex items-center px-1 py-0.5 rounded text-[9.5px] leading-tight text-center font-medium bg-violet-50 text-violet-700 border border-violet-200 whitespace-normal">
+                    Por confirmar
+                  </span>
+                ) : (
+                  <span className="text-[11px] text-gray-400">-</span>
+                )}
+              </td>
+              <td className="px-1 py-2 w-[70px]">
+                {osi.fecha_ejecutada_inicio ? (
+                  <div>
+                    {renderDateRange(
+                      osi.fecha_ejecutada_inicio,
+                      osi.fecha_ejecutada_fin,
+                      "text-emerald-700 font-medium",
+                    )}
+                    {(osi.total_sesiones ?? 0) > 1 &&
+                      (osi.sesiones_ejecutadas_count ?? 0) < (osi.total_sesiones ?? 0) && (
+                        <div className="text-[9.5px] text-gray-500 leading-tight">
+                          ({osi.sesiones_ejecutadas_count}/{osi.total_sesiones})
+                        </div>
+                      )}
+                  </div>
+                ) : (
+                  <span className="text-[11px] text-gray-400">-</span>
+                )}
+              </td>
+              <td className="px-0.5 py-2 w-[36px] text-center">
+                <span className="text-xs text-gray-700">
                   {osi.participantes ?? "-"}
                 </span>
               </td>
-              <td className="px-2 py-2 text-center">
-                <span className="text-sm text-gray-700">
+              <td className="px-0.5 py-2 w-[32px] text-center">
+                <span className="text-xs text-gray-700">
                   {osi.total_sesiones ?? osi.sesiones_ejecucion ?? "-"}
                 </span>
               </td>
-              <td className="px-2 py-2">
+              <td className="px-1 py-2 w-[82px]">
                 {canChangeStatus && osi.id_osi ? (
-                  <div className="relative inline-block">
+                  <div className="relative inline-block max-w-full">
                     {statusLoadingId === osi.id_osi ? (
-                      <span className="inline-flex items-center gap-1 px-2 py-0.5 text-[10px] text-gray-500">
+                      <span className="inline-flex items-center gap-1 px-1.5 py-0.5 text-[10px] text-gray-500">
                         <Loader2 className="h-3 w-3 animate-spin" />
                         ...
                       </span>
                     ) : (
                       <div
-                        className="relative inline-flex items-center rounded-full transition-opacity hover:opacity-80"
+                        className="relative inline-flex items-center rounded-full transition-opacity hover:opacity-80 max-w-full"
                         style={{
                           backgroundColor: `${osi.status_color}20`,
                           border: `1px solid ${osi.status_color}60`,
@@ -600,7 +664,7 @@ export default function OSITable({
                             handleStatusSelect(osi, parseInt(e.target.value));
                           }}
                           onClick={(e) => e.stopPropagation()}
-                          className="text-[10px] font-bold uppercase rounded-full pl-2 pr-5 py-0.5 text-center border-0 cursor-pointer focus:ring-2 focus:ring-blue-400 focus:outline-none appearance-none bg-transparent min-w-[55px]"
+                          className="text-[9.5px] font-bold uppercase rounded-full pl-1.5 pr-4 py-0.5 text-center border-0 cursor-pointer focus:ring-2 focus:ring-blue-400 focus:outline-none appearance-none bg-transparent max-w-full truncate"
                           style={{
                             color: osi.status_color,
                           }}
@@ -631,7 +695,7 @@ export default function OSITable({
                   </div>
                 ) : (
                   <span
-                    className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold uppercase whitespace-nowrap"
+                    className="inline-flex items-center px-1.5 py-0.5 rounded-full text-[9.5px] font-bold uppercase whitespace-normal text-center leading-tight"
                     style={{
                       backgroundColor: `${osi.status_color}20`,
                       color: osi.status_color,
@@ -646,41 +710,37 @@ export default function OSITable({
                   </span>
                 )}
               </td>
-              <td className="px-2 py-2 text-center">
-                {osi.id_osi ? (
-                  <button
-                    type="button"
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      setNotasModalOSI(osi);
-                    }}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-xs font-medium transition-colors border cursor-pointer ${
-                      (osi.notas?.length ?? 0) > 0
-                        ? "bg-blue-50 text-blue-700 border-blue-200 hover:bg-blue-100 shadow-xs"
-                        : "bg-transparent text-gray-400 border-transparent hover:bg-gray-100 hover:text-gray-600"
-                    }`}
-                    title={getNotasTooltip(osi.notas)}
-                  >
-                    <StickyNote className="h-3.5 w-3.5 shrink-0" />
-                    {(osi.notas?.length ?? 0) > 0 ? (
-                      <span className="text-[11px] font-semibold">{osi.notas!.length}</span>
-                    ) : (
-                      <span className="text-[10px] text-gray-400 font-bold">—</span>
-                    )}
-                  </button>
-                ) : (
-                  <span className="text-gray-300">—</span>
-                )}
-              </td>
-              <td className="px-2 py-2 text-center">
-                <div className="inline-flex items-center gap-1.5">
+              <td className="px-1 py-2 w-[78px] text-center">
+                <div className="inline-flex flex-wrap items-center justify-center gap-1">
                   <Link
                     href={`/consulta-osi/preview/${osi.id_osi}`}
-                    className="inline-flex items-center justify-center rounded-md border border-gray-200 p-1.5 text-blue-700 hover:bg-blue-50 transition-colors"
+                    className="inline-flex items-center justify-center rounded border border-gray-200 p-1 text-blue-700 hover:bg-blue-50 transition-colors"
                     title="Ver formato OSI"
                   >
-                    <FileText className="h-3.5 w-3.5" />
+                    <FileText className="h-3 w-3" />
                   </Link>
+                  {osi.id_osi && (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        setNotasModalOSI(osi);
+                      }}
+                      className={`relative inline-flex items-center justify-center rounded border p-1 transition-colors cursor-pointer ${
+                        (osi.notas?.length ?? 0) > 0
+                          ? "border-blue-200 bg-blue-50 text-blue-700 hover:bg-blue-100"
+                          : "border-gray-200 text-gray-500 hover:bg-gray-50"
+                      }`}
+                      title={getNotasTooltip(osi.notas)}
+                    >
+                      <StickyNote className="h-3 w-3" />
+                      {(osi.notas?.length ?? 0) > 0 && (
+                        <span className="ml-0.5 text-[9px] font-bold leading-none">
+                          {osi.notas!.length}
+                        </span>
+                      )}
+                    </button>
+                  )}
                   {osi.nro_guia_zoom && (
                     <button
                       type="button"
@@ -688,10 +748,10 @@ export default function OSITable({
                         event.stopPropagation();
                         setGuiaModalOsi(osi);
                       }}
-                      className="inline-flex items-center justify-center rounded-md border border-indigo-200 p-1.5 text-indigo-600 bg-indigo-50/60 hover:bg-indigo-100 hover:text-indigo-800 transition-colors cursor-pointer"
+                      className="inline-flex items-center justify-center rounded border border-indigo-200 p-1 text-indigo-600 bg-indigo-50/60 hover:bg-indigo-100 hover:text-indigo-800 transition-colors cursor-pointer"
                       title={`Guía Zoom: ${osi.nro_guia_zoom} — Clic para ver detalles`}
                     >
-                      <Truck className="h-3.5 w-3.5" />
+                      <Truck className="h-3 w-3" />
                     </button>
                   )}
                   <button
@@ -699,10 +759,10 @@ export default function OSITable({
                       event.stopPropagation();
                       onCommentsClick(osi);
                     }}
-                    className="relative inline-flex items-center justify-center rounded-md border border-gray-200 p-1.5 text-green-700 hover:bg-green-50 transition-colors"
+                    className="relative inline-flex items-center justify-center rounded border border-gray-200 p-1 text-green-700 hover:bg-green-50 transition-colors"
                     title={osi.comentarios_count ? `Comentarios (${osi.comentarios_count})` : "Comentarios"}
                   >
-                    <MessageSquare className="h-3.5 w-3.5" />
+                    <MessageSquare className="h-3 w-3" />
                     <OSICommentsBadge count={osi.comentarios_count} />
                   </button>
                   {canAccessSatisfaccion && (
@@ -711,10 +771,10 @@ export default function OSITable({
                         event.stopPropagation();
                         setSurveyModalOsi(osi);
                       }}
-                      className="inline-flex items-center justify-center rounded-md border border-gray-200 p-1.5 text-amber-600 hover:bg-amber-50 transition-colors"
+                      className="inline-flex items-center justify-center rounded border border-gray-200 p-1 text-amber-600 hover:bg-amber-50 transition-colors"
                       title="Encuesta de Satisfacción del Cliente"
                     >
-                      <Star className="h-3.5 w-3.5" />
+                      <Star className="h-3 w-3" />
                     </button>
                   )}
                   {canHideForClient && osi.id_osi && onToggleHidden && (
@@ -724,7 +784,7 @@ export default function OSITable({
                         handleToggleHidden(osi);
                       }}
                       disabled={hideLoadingId === osi.id_osi}
-                      className={`inline-flex items-center justify-center rounded-md border p-1.5 transition-colors disabled:opacity-50 ${
+                      className={`inline-flex items-center justify-center rounded border p-1 transition-colors disabled:opacity-50 ${
                         isHidden
                            ? "border-amber-300 text-amber-700 hover:bg-amber-50"
                           : "border-red-200 text-red-700 hover:bg-red-50"
@@ -732,32 +792,11 @@ export default function OSITable({
                       title={isHidden ? "Mostrar para cliente" : "Ocultar para cliente"}
                     >
                       {hideLoadingId === osi.id_osi ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                        <Loader2 className="h-3 w-3 animate-spin" />
                       ) : isHidden ? (
-                        <EyeShow className="h-3.5 w-3.5" />
+                        <EyeShow className="h-3 w-3" />
                       ) : (
-                        <EyeOff className="h-3.5 w-3.5" />
-                      )}
-                    </button>
-                  )}
-                  {canToggleAttachment && osi.id_osi && onToggleAttachment && (
-                    <button
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        handleToggleAttachment(osi);
-                      }}
-                      disabled={attachmentLoadingId === osi.id_osi}
-                      className={`inline-flex items-center justify-center rounded-md border p-1.5 transition-colors disabled:opacity-50 ${
-                        osi.attachment_received
-                          ? "border-amber-400 text-amber-700 bg-amber-50 hover:bg-amber-100"
-                          : "border-gray-200 text-gray-400 hover:bg-gray-50 hover:text-gray-600"
-                      }`}
-                      title={osi.attachment_received ? "Marcar lista física como NO recibida" : "Marcar lista física como recibida"}
-                    >
-                      {attachmentLoadingId === osi.id_osi ? (
-                        <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Paperclip className="h-3.5 w-3.5" />
+                        <EyeOff className="h-3 w-3" />
                       )}
                     </button>
                   )}
@@ -767,7 +806,7 @@ export default function OSITable({
             {isExpanded && osi.id_osi && (
               sessionsLoading === osi.id_osi ? (
                 <tr className="bg-gray-50/50">
-                  <td colSpan={13} className="px-2 py-2">
+                  <td colSpan={14} className="px-2 py-2">
                     <div className="flex items-center gap-2 text-xs text-gray-500 pl-10">
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />
                       Cargando sesiones...
@@ -776,7 +815,7 @@ export default function OSITable({
                 </tr>
               ) : (sessionsByOSI[osi.id_osi] || []).length === 0 ? (
                 <tr className="bg-gray-50/50">
-                  <td colSpan={13} className="px-2 py-2">
+                  <td colSpan={14} className="px-2 py-2">
                     <p className="text-xs text-gray-500 italic pl-10">Esta OSI no tiene sesiones registradas.</p>
                   </td>
                 </tr>
@@ -784,19 +823,20 @@ export default function OSITable({
                 <>
                   {/* Session header row — aligned with outer table columns */}
                   <tr className="bg-gray-100 border-y border-gray-200">
-                    <td className="px-2 py-1.5 w-8"></td>
-                    <td className="px-2 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Sesión</td>
-                    <td className="px-2 py-1.5"></td>
-                    <td className="px-2 py-1.5"></td>
-                    <td className="px-2 py-1.5"></td>
-                    <td className="px-2 py-1.5"></td>
-                    <td className="px-2 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">Fecha planificada</td>
-                    <td className="px-2 py-1.5"></td>
-                    <td className="px-2 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider whitespace-nowrap">Fecha ejecutada</td>
-                    <td className="px-2 py-1.5"></td>
-                    <td className="px-2 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Estado</td>
-                    <td className="px-2 py-1.5 text-center text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Notas</td>
-                    <td className="px-2 py-1.5"></td>
+                    <td className="px-1 py-1.5 w-11"></td>
+                    <td className="px-1 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Sesión</td>
+                    <td className="px-1.5 py-1.5"></td>
+                    <td className="px-1.5 py-1.5"></td>
+                    <td className="px-1 py-1.5"></td>
+                    <td className="px-1 py-1.5"></td>
+                    <td className="px-1 py-1.5"></td>
+                    <td className="px-1 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider">F. Planif.</td>
+                    <td className="px-1 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider">F. Reag.</td>
+                    <td className="px-1 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider">F. Ejec.</td>
+                    <td className="px-0.5 py-1.5"></td>
+                    <td className="px-0.5 py-1.5"></td>
+                    <td className="px-1 py-1.5 text-left text-[10px] font-semibold text-gray-500 uppercase tracking-wider">Estado</td>
+                    <td className="px-1 py-1.5"></td>
                   </tr>
                   {/* Session data rows */}
                   {(sessionsByOSI[osi.id_osi] || []).map((session) => {
@@ -812,19 +852,31 @@ export default function OSITable({
                     const sessionNoteTooltip = sessionNote
                       ? `Nota de sesión: ${sessionNote.autorNombre ? `[${sessionNote.autorNombre}] ` : ""}${sessionNote.nota}`
                       : undefined;
+                    const reschedText = formatRescheduledDate(session);
 
                     return (
                     <tr key={session.id} className="bg-gray-50/50 border-b border-gray-100">
-                      <td className="px-2 py-1.5 w-8"></td>
-                      <td className="px-2 py-1.5 text-xs font-medium text-gray-700 whitespace-nowrap" title={session.salon ?? undefined}>#{session.nro_sesion}{session.salon ? <span className="ml-1 font-normal text-gray-500">· {session.salon}</span> : null}</td>
-                      <td className="px-2 py-1.5"></td>
-                      <td className="px-2 py-1.5"></td>
-                      <td className="px-2 py-1.5"></td>
-                      <td className="px-2 py-1.5"></td>
-                      <td className="px-2 py-1.5 text-xs text-gray-600 whitespace-nowrap">{formatPlannedDate(session)}</td>
-                      <td className="px-2 py-1.5"></td>
-                      <td className="px-2 py-1.5 text-xs text-gray-600 whitespace-nowrap">
-                        <div className="inline-flex items-center gap-1">
+                      <td className="px-1 py-1.5 w-11"></td>
+                      <td className="px-1 py-1.5 text-xs font-medium text-gray-700 whitespace-normal break-words leading-tight" title={session.salon ?? undefined}>#{session.nro_sesion}{session.salon ? <span className="ml-1 font-normal text-gray-500">· {session.salon}</span> : null}</td>
+                      <td className="px-1.5 py-1.5"></td>
+                      <td className="px-1.5 py-1.5"></td>
+                      <td className="px-1 py-1.5"></td>
+                      <td className="px-1 py-1.5"></td>
+                      <td className="px-1 py-1.5"></td>
+                      <td className="px-1 py-1.5 text-[11px] text-gray-600 whitespace-normal leading-tight">{formatPlannedDate(session)}</td>
+                      <td className="px-1 py-1.5 text-[11px] whitespace-normal leading-tight">
+                        {reschedText === "Por confirmar" ? (
+                          <span className="inline-flex items-center px-1 py-0.5 rounded text-[9.5px] font-medium bg-violet-50 text-violet-700 border border-violet-200 text-center">
+                            Por confirmar
+                          </span>
+                        ) : reschedText === "—" ? (
+                          <span className="text-gray-400">—</span>
+                        ) : (
+                          <span className="text-violet-700 font-medium">{reschedText}</span>
+                        )}
+                      </td>
+                      <td className="px-1 py-1.5 text-[11px] text-gray-600 whitespace-normal leading-tight">
+                        <div className="inline-flex items-center gap-1 flex-wrap">
                           <span>{formatExecutedDate(session)}</span>
                           {canChangeStatus && onSessionStatusChange && (
                             <button
@@ -841,7 +893,8 @@ export default function OSITable({
                           )}
                         </div>
                       </td>
-                      <td className="px-2 py-1.5"></td>
+                      <td className="px-0.5 py-1.5"></td>
+                      <td className="px-0.5 py-1.5"></td>
                       <td className="px-2 py-1.5">
                         <div className="inline-flex items-center gap-1">
                           {canChangeStatus && onSessionStatusChange ? (
@@ -911,29 +964,13 @@ export default function OSITable({
                           )}
                         </div>
                       </td>
-                      <td className="px-2 py-1.5 text-center">
-                        {sessionNote ? (
-                          <button
-                            type="button"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              setNotasModalOSI(osi);
-                            }}
-                            className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[10px] font-medium bg-amber-50 text-amber-700 border border-amber-200 hover:bg-amber-100 transition-colors cursor-pointer"
-                            title={sessionNoteTooltip}
-                          >
-                            <StickyNote className="h-3 w-3" />
-                            <span>Ver nota</span>
-                          </button>
-                        ) : null}
-                      </td>
                       <td className="px-2 py-1.5"></td>
                     </tr>
                     );
                   })}
                   {allFinalBanner[osi.id_osi] && (
                     <tr className="bg-gray-50/50">
-                      <td colSpan={13} className="px-2 py-2">
+                      <td colSpan={14} className="px-2 py-2">
                         <div className="flex items-center gap-2 px-3 py-2 bg-amber-50 border border-amber-300 rounded text-xs text-amber-800">
                           <CheckCircle2 className="h-4 w-4 flex-shrink-0" />
                           <span>Todas las sesiones están en estado final.</span>

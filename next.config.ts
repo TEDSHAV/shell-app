@@ -32,6 +32,7 @@ const SST_URL =
   "https://sst.shadevenezuela.com.ve";
 
 const nextConfig: NextConfig = {
+  allowedDevOrigins: ["192.168.1.172", "192.168.*.*", "localhost", "127.0.0.1"],
   output: "standalone",
   transpilePackages: ["@sha/osi-formato"],
   serverExternalPackages: ["nodemailer", "pngjs"],

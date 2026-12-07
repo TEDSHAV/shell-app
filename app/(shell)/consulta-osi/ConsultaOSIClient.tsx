@@ -11,7 +11,7 @@ import type {
   OSIListFilterOptions,
   OsiNota,
 } from "@/types/osi";
-import { getOSIList, getOSIListFilterOptions, updateOSIStatus, updateSessionStatus, setOSIHiddenForClient, toggleOSIAttachmentReceived } from "@/actions/osi";
+import { getOSIList, getOSIListFilterOptions, updateOSIStatus, updateSessionStatus, setOSIHiddenForClient } from "@/actions/osi";
 import OSIFilters from "./components/OSIFilters";
 import OSITable from "./components/OSITable";
 import OSIPagination from "./components/OSIPagination";
@@ -25,7 +25,6 @@ import type { PermisosSesion } from "@/features/osi-calendario/lib/types";
 interface ConsultaOSIClientProps {
   canChangeStatus: boolean;
   canHideForClient: boolean;
-  canToggleAttachment: boolean;
   canAccessSatisfaccion?: boolean;
   isDev?: boolean;
   initialNroOsi?: string;
@@ -63,7 +62,6 @@ interface SavedFilterState {
 export default function ConsultaOSIClient({
   canChangeStatus,
   canHideForClient,
-  canToggleAttachment,
   canAccessSatisfaccion = false,
   isDev,
   initialNroOsi,
@@ -78,6 +76,7 @@ export default function ConsultaOSIClient({
   const puede_lote = tiene_algun_permiso(permisosSesion);
   const [loading, setLoading] = useState(!initialOsis);
   const [fetching, setFetching] = useState(false);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [osis, setOsis] = useState<OSIListItem[]>(initialOsis ?? []);
   const [totalCount, setTotalCount] = useState(initialTotalCount ?? 0);
   const [filters, setFilters] = useState<OSIListFilters>(
@@ -116,11 +115,25 @@ export default function ConsultaOSIClient({
       if (saved) {
         const parsed: SavedFilterState = JSON.parse(saved);
         if (parsed && typeof parsed.filters === "object") {
-          const hasAny = Object.values(parsed.filters).some((v) => Boolean(v));
+          const normalizedFilters: OSIListFilters = { ...parsed.filters };
+          if (normalizedFilters.executionDateFrom || normalizedFilters.executionDateTo) {
+            normalizedFilters.dateFilterType = normalizedFilters.dateFilterType ?? "ejecutada";
+            normalizedFilters.dateFrom =
+              normalizedFilters.dateFrom ?? normalizedFilters.executionDateFrom;
+            normalizedFilters.dateTo =
+              normalizedFilters.dateTo ?? normalizedFilters.executionDateTo;
+            delete normalizedFilters.executionDateFrom;
+            delete normalizedFilters.executionDateTo;
+          }
+          if (!normalizedFilters.dateFrom && !normalizedFilters.dateTo) {
+            delete normalizedFilters.dateFilterType;
+          }
+          delete (normalizedFilters as Record<string, unknown>).attachmentReceived;
+          const hasAny = Object.values(normalizedFilters).some((v) => Boolean(v));
           if (hasAny || (parsed.currentPage && parsed.currentPage > 1)) {
             // Cancel initial server data bypass so fresh fetch occurs for restored filters
             isFirstMountWithInitialData.current = false;
-            setFilters(parsed.filters);
+            setFilters(normalizedFilters);
             if (parsed.currentPage && parsed.currentPage > 0) {
               setCurrentPage(parsed.currentPage);
             }
@@ -241,6 +254,7 @@ export default function ConsultaOSIClient({
     if (isInitialLoad) setLoadingFilters(true);
 
     const loadAll = async () => {
+      setFetchError(null);
       try {
         const promises: Promise<any>[] = [
           getOSIList(filters, currentPage, itemsPerPage),
@@ -255,13 +269,17 @@ export default function ConsultaOSIClient({
         if (cancelled) return;
 
         const dataResult = results[0];
-        setOsis(dataResult.osis);
-        setTotalCount(dataResult.totalCount);
-        setCached(key, {
-          osis: dataResult.osis,
-          totalCount: dataResult.totalCount,
-          timestamp: Date.now(),
-        });
+        if (dataResult.error) {
+          setFetchError(dataResult.error);
+        } else {
+          setOsis(dataResult.osis);
+          setTotalCount(dataResult.totalCount);
+          setCached(key, {
+            osis: dataResult.osis,
+            totalCount: dataResult.totalCount,
+            timestamp: Date.now(),
+          });
+        }
 
         if (isInitialLoad && results[1]) {
           const options = results[1];
@@ -273,6 +291,13 @@ export default function ConsultaOSIClient({
         }
       } catch (error) {
         console.error("Error loading OSI data:", error);
+        if (!cancelled) {
+          setFetchError(
+            error instanceof Error
+              ? error.message
+              : "No se pudo actualizar la consulta de OSIs",
+          );
+        }
       } finally {
         // Only the latest request is allowed to clear loading state. A
         // cancelled earlier request would otherwise either skip this finally
@@ -447,32 +472,6 @@ export default function ConsultaOSIClient({
     [filters, currentPage, itemsPerPage],
   );
 
-  const handleToggleAttachment = useCallback(
-    async (osi: OSIListItem) => {
-      if (!osi.id_osi) return { success: false, error: "OSI inválido" };
-      const result = await toggleOSIAttachmentReceived(osi.id_osi);
-      if (result.success) {
-        const newReceived = !!result.attachment_received;
-        const newAt = newReceived ? new Date().toISOString() : null;
-        setOsis((prev) =>
-          prev.map((o) =>
-            o.id_osi === osi.id_osi
-              ? { ...o, attachment_received: newReceived, attachment_received_at: newAt }
-              : o,
-          ),
-        );
-        // Invalidate cache for current view since data changed.
-        const key = cacheKey(filters, currentPage, itemsPerPage);
-        cacheRef.current.delete(key);
-      } else {
-        console.error("Error toggling attachment received:", result.error);
-        alert(result.error);
-      }
-      return result;
-    },
-    [filters, currentPage, itemsPerPage],
-  );
-
   const handleNotasUpdated = useCallback(
     (osiId: number, updatedNotas: OsiNota[]) => {
       setOsis((prev) =>
@@ -493,7 +492,7 @@ export default function ConsultaOSIClient({
 
   return (
     <div className="relative h-full min-h-0">
-      <div ref={scrollRef} className="h-full overflow-auto p-4 sm:p-6">
+      <div ref={scrollRef} className="h-full overflow-y-auto overflow-x-hidden p-3 sm:p-4">
         <div className="mb-4">
           <div className="flex items-start justify-between gap-3">
             <div>
@@ -534,7 +533,21 @@ export default function ConsultaOSIClient({
           cityOptions={cityOptions}
           statuses={statuses}
           loading={loadingFilters}
+          searching={fetching}
         />
+
+        {fetchError && (
+          <div className="mb-3 flex items-center justify-between gap-2 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">
+            <span>Error al filtrar OSIs: {fetchError}</span>
+            <button
+              type="button"
+              onClick={refreshData}
+              className="rounded border border-red-300 bg-white px-2 py-0.5 font-medium text-red-700 hover:bg-red-100 cursor-pointer"
+            >
+              Reintentar
+            </button>
+          </div>
+        )}
 
         <OSITable
           osis={osis}
@@ -548,8 +561,6 @@ export default function ConsultaOSIClient({
           onSessionStatusChange={canChangeStatus ? handleSessionStatusChange : undefined}
           canHideForClient={canHideForClient}
           onToggleHidden={canHideForClient ? handleToggleHidden : undefined}
-          canToggleAttachment={canToggleAttachment}
-          onToggleAttachment={canToggleAttachment ? handleToggleAttachment : undefined}
           canAccessSatisfaccion={canAccessSatisfaccion}
           onNotasUpdated={handleNotasUpdated}
           seleccion={puede_lote ? seleccion : undefined}
