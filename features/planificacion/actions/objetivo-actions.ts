@@ -4,7 +4,11 @@ import { revalidatePath } from "next/cache";
 import { objetivo_schema, type ObjetivoInput } from "../schemas";
 import { require_objetivos_read_context, require_objetivos_write_context, require_ted_plan_context } from "./assert-ted";
 import { month_bounds, parse_plan_month, ranges_overlap } from "../lib/plan-month";
-import { average_avance, is_tarea_pending } from "../lib/task-progress";
+import {
+  average_avance,
+  is_tarea_no_solicitada,
+  is_tarea_pending,
+} from "../lib/task-progress";
 import { user_initials } from "../lib/display";
 import { unique_people } from "../lib/people";
 import type {
@@ -479,7 +483,7 @@ export async function load_cubrir_workspace(
       continue;
     }
     if (tarea.objetivo_id) continue;
-    if (!is_tarea_pending(tarea)) continue;
+    if (is_tarea_no_solicitada(tarea)) continue;
     const in_dates = ranges_overlap(
       tarea.fecha_inicio,
       tarea.fecha_fin,
@@ -531,7 +535,7 @@ export async function load_cubrir_workspace(
     opts?.unpublished_objetivos === "hide" && !is_plan_mes_emitido(plan_mes);
   const pendientes = hide_unpublished
     ? [
-        ...sueltas,
+        ...sueltas.filter((tarea) => is_tarea_pending(tarea)),
         ...objetivos.flatMap((item) =>
           item.tareas
             .filter((tarea) => is_tarea_pending(tarea))

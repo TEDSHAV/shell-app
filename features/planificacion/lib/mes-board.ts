@@ -78,6 +78,7 @@ export type MesColumna = {
   tone: "objetivo" | "plus" | "todo" | "progress" | "done";
   cumplido: boolean;
   objetivo_id: number | null;
+  avance: number | null;
   tareas: PlanTarea[];
 };
 
@@ -94,6 +95,7 @@ export function columnas_objetivo(
     tone: "objetivo",
     cumplido: item.avance >= 100,
     objetivo_id: item.id,
+    avance: item.avance,
     tareas: filtrar_tareas(item.tareas, ids),
   }));
 }
@@ -106,6 +108,7 @@ export function columna_plus(sueltas: PlanTarea[], ids: number[]): MesColumna {
     tone: "plus",
     cumplido: false,
     objetivo_id: null,
+    avance: null,
     tareas: filtrar_tareas(sueltas, ids),
   };
 }
@@ -126,6 +129,7 @@ export function columnas_estado(
     tone: column.id,
     cumplido: false,
     objetivo_id: null,
+    avance: null,
     tareas: all.filter((tarea) => kanban_column_of_tarea(tarea) === column.id),
   }));
 }

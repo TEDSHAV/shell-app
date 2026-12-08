@@ -39,10 +39,15 @@ import {
   type TimeFilterValue,
 } from "@/lib/list-time-period";
 
-const ANSWERED = new Set(["cerrado", "no_procede", "planificado"]);
+const ANSWERED = new Set<TicketEstado>(["cerrado", "no_procede", "planificado"]);
+const FINISHED = new Set<TicketEstado>(["cerrado", "no_procede"]);
 
 function is_answered(ticket: TicketRow): boolean {
   return ticket.source === "plan" || ANSWERED.has(ticket.estado);
+}
+
+function is_finished(ticket: TicketRow): boolean {
+  return FINISHED.has(ticket.estado);
 }
 
 export function TedTicketsInbox({
@@ -218,7 +223,7 @@ export function TedTicketsInbox({
             key={`${ticket.source ?? "nativo"}-${ticket.id}`}
             ticket={ticket}
             viewer="inbox"
-            struck
+            struck={is_finished(ticket)}
             as="button"
             onClick={() => abrir(ticket)}
           />
