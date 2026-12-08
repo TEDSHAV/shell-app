@@ -30,6 +30,7 @@ export function MesKanban({
   on_prev,
   on_next,
   on_open,
+  on_open_objetivo,
   on_add,
   on_link,
   on_unlink,
@@ -48,6 +49,7 @@ export function MesKanban({
   on_prev: () => void;
   on_next: () => void;
   on_open: (tarea: PlanTarea) => void;
+  on_open_objetivo?: (objetivo_id: number) => void;
   on_add?: (objetivo_id: number | null) => void;
   on_link?: (objetivo_id: number) => void;
   on_unlink: (tarea: PlanTarea) => void;
@@ -116,6 +118,11 @@ export function MesKanban({
             on_place={place}
             on_drag_card={set_dragging_id}
             on_open={on_open}
+            on_open_objetivo={
+              on_open_objetivo && column.objetivo_id
+                ? () => on_open_objetivo(column.objetivo_id as number)
+                : undefined
+            }
             on_add={plus && on_add ? () => on_add(column.objetivo_id) : undefined}
             on_link={
               plus && on_link && column.objetivo_id
@@ -205,6 +212,7 @@ function Column({
   on_place,
   on_drag_card,
   on_open,
+  on_open_objetivo,
   on_add,
   on_link,
   on_unlink,
@@ -219,6 +227,7 @@ function Column({
   on_place: (column: MesColumna, tarea_id: number) => void;
   on_drag_card: (id: number | null) => void;
   on_open: (tarea: PlanTarea) => void;
+  on_open_objetivo?: () => void;
   on_add?: () => void;
   on_link?: () => void;
   on_unlink: (tarea: PlanTarea) => void;
@@ -257,27 +266,19 @@ function Column({
       )}
     >
       <header className="flex shrink-0 items-start gap-2 px-1.5 py-1.5">
-        {column.numero != null ? (
-          <span
-            className={cn(
-              "inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold ring-1",
-              column.cumplido
-                ? "text-emerald-800 ring-emerald-200"
-                : "text-violet-800 ring-violet-100",
-            )}
+        {on_open_objetivo ? (
+          <button
+            type="button"
+            onClick={on_open_objetivo}
+            className="group flex min-w-0 flex-1 items-start gap-2 rounded-xl text-left transition hover:opacity-90 focus:outline-none focus-visible:ring-2 focus-visible:ring-violet-400"
           >
-            {column.numero}
-          </span>
-        ) : null}
-        <span className="min-w-0 flex-1">
-          <span className="block text-sm font-semibold leading-snug text-slate-900">
-            {column.title}
-          </span>
-          <span className="text-[11px] text-slate-400">
-            {column.tareas.length}{" "}
-            {column.tareas.length === 1 ? "tarea" : "tareas"}
-          </span>
-        </span>
+            <ColumnHeaderBody column={column} clickable />
+          </button>
+        ) : (
+          <div className="flex min-w-0 flex-1 items-start gap-2">
+            <ColumnHeaderBody column={column} clickable={false} />
+          </div>
+        )}
         {can_write && on_add ? (
           <button
             type="button"
@@ -339,6 +340,66 @@ function Column({
         </button>
       ) : null}
     </section>
+  );
+}
+
+function ColumnHeaderBody({
+  column,
+  clickable,
+}: {
+  column: MesColumna;
+  clickable: boolean;
+}) {
+  return (
+    <>
+      {column.numero != null ? (
+        <span
+          className={cn(
+            "inline-flex h-6 min-w-6 shrink-0 items-center justify-center rounded-full bg-white px-1.5 text-xs font-bold ring-1",
+            column.cumplido
+              ? "text-emerald-800 ring-emerald-200"
+              : "text-violet-800 ring-violet-100",
+          )}
+        >
+          {column.numero}
+        </span>
+      ) : null}
+      <span className="min-w-0 flex-1">
+        <span
+          className={cn(
+            "block text-sm font-semibold leading-snug text-slate-900",
+            clickable && "group-hover:text-violet-700",
+          )}
+        >
+          {column.title}
+        </span>
+        {column.tone === "objetivo" && typeof column.avance === "number" ? (
+          <span className="mt-1.5 flex items-center gap-2">
+            <span
+              className={cn(
+                "h-1.5 flex-1 overflow-hidden rounded-full",
+                column.cumplido ? "bg-emerald-200/70" : "bg-slate-100",
+              )}
+            >
+              <span
+                className={cn(
+                  "block h-full rounded-full transition-all",
+                  column.cumplido ? "bg-emerald-500" : "bg-violet-500",
+                )}
+                style={{ width: `${Math.min(100, column.avance)}%` }}
+              />
+            </span>
+            <span className="text-[11px] font-semibold tabular-nums text-slate-500">
+              {column.avance}%
+            </span>
+          </span>
+        ) : null}
+        <span className="mt-0.5 block text-[11px] text-slate-400">
+          {column.tareas.length}{" "}
+          {column.tareas.length === 1 ? "tarea" : "tareas"}
+        </span>
+      </span>
+    </>
   );
 }
 

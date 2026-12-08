@@ -7,8 +7,8 @@ import { Button } from "@/components/ui/button";
 import { CubrirWorkspace } from "./cubrir-workspace";
 import { MesCalendario } from "./mes-calendario";
 import { MesKanban } from "./mes-kanban";
+import { MesObjetivoSheet } from "./mes-objetivo-sheet";
 import { MesPendientes } from "./mes-pendientes";
-import { MesObjetivosRail } from "./mes-objetivos-rail";
 import { useMesFiltro } from "./mes-filtro";
 import { PlanMesBadge } from "./plan-mes-badge";
 import { TareaFormDialog } from "./tarea-form-dialog";
@@ -49,7 +49,7 @@ export function MesWorkspace({
   const [vista_pending, start_vista] = useTransition();
   const [slide, set_slide] = useState<"next" | "prev">("next");
   const [lens, set_lens] = useState<Lens>("objetivo");
-  const [panel, set_panel] = useState(true);
+  const [objetivo_sheet_id, set_objetivo_sheet_id] = useState<number | null>(null);
   const [page_size, set_page_size] = useState(3);
   const [start_state, set_start] = useState(0);
   const { selected: assignees, set_people } = useMesFiltro();
@@ -117,6 +117,10 @@ export function MesWorkspace({
   }, [colgar, objetivos_visibles, puestos, sueltas_visibles]);
   const objetivos_board = tablero.objetivos;
   const sueltas_board = tablero.sueltas;
+  const objetivo_sheet = useMemo(
+    () => objetivos.find((item) => item.id === objetivo_sheet_id) ?? null,
+    [objetivos, objetivo_sheet_id],
+  );
   const max_start = Math.max(0, objetivos_visibles.length - page_size);
   const start = Math.min(start_state, max_start);
   const all_modulos = useMemo(() => modulos_of(plan_apps), [plan_apps]);
@@ -193,12 +197,6 @@ export function MesWorkspace({
     guardar_puesto(colgar.id, objetivo_id, colgar.titulo);
   }
 
-  function focus_objetivo(index: number) {
-    set_start(Math.min(index, max_start));
-    set_lens("objetivo");
-    set_vista("kanban");
-  }
-
   return (
     <div
       className={cn(
@@ -245,26 +243,10 @@ export function MesWorkspace({
       ) : (
         <div
           className={cn(
-            vista === "kanban" && "flex min-h-0 flex-1 flex-col gap-4",
-            vista === "kanban" && panel && "lg:flex-row",
+            vista === "kanban" && "flex min-h-0 flex-1 flex-col overflow-hidden",
+            vista_pending && "pointer-events-none opacity-60",
           )}
         >
-          {vista === "kanban" ? (
-            <MesObjetivosRail
-              objetivos={objetivos_visibles}
-              start={lens === "objetivo" ? start : -1}
-              size={page_size}
-              open={panel}
-              on_toggle={() => set_panel((value) => !value)}
-              on_focus={focus_objetivo}
-            />
-          ) : null}
-          <div
-            className={cn(
-              vista === "kanban" && "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
-              vista_pending && "pointer-events-none opacity-60",
-            )}
-          >
             {vista === "lista" ? (
               <CubrirWorkspace
                 embedded
@@ -312,6 +294,7 @@ export function MesWorkspace({
                 on_prev={() => pasar_pagina(-1)}
                 on_next={() => pasar_pagina(1)}
                 on_open={set_editing}
+                on_open_objetivo={set_objetivo_sheet_id}
                 on_add={(objetivo_id) =>
                   set_nueva({ objetivo_id, locked: true, defer: false })
                 }
@@ -324,7 +307,6 @@ export function MesWorkspace({
                 }}
               />
             )}
-          </div>
         </div>
       )}
 
@@ -393,6 +375,11 @@ export function MesWorkspace({
           onSaved={refresh}
         />
       ) : null}
+
+      <MesObjetivoSheet
+        objetivo={objetivo_sheet}
+        onClose={() => set_objetivo_sheet_id(null)}
+      />
     </div>
   );
 }
