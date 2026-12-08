@@ -484,15 +484,14 @@ export async function load_cubrir_workspace(
     }
     if (tarea.objetivo_id) continue;
     if (is_tarea_no_solicitada(tarea)) continue;
-    const in_dates = ranges_overlap(
-      tarea.fecha_inicio,
-      tarea.fecha_fin,
-      start,
-      end,
-    );
-    const created = (tarea.created_at ?? "").slice(0, 10);
-    const in_created = created >= start && created <= end;
-    if (in_dates || in_created) sueltas.push(tarea);
+    const has_dates = Boolean(tarea.fecha_inicio || tarea.fecha_fin);
+    const in_month = has_dates
+      ? ranges_overlap(tarea.fecha_inicio, tarea.fecha_fin, start, end)
+      : (() => {
+          const created = (tarea.created_at ?? "").slice(0, 10);
+          return created >= start && created <= end;
+        })();
+    if (in_month) sueltas.push(tarea);
   }
 
   const versions = await fetch_objetivo_versions(
