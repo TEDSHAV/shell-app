@@ -21,7 +21,7 @@ export interface NavGroup {
   groupLabel: string;
   links: NavLink[];
   /** When set, sidebar shows this group only for that reportes department. */
-  department?: "negocios" | "marketing" | "administracion";
+  department?: "negocios" | "marketing" | "administracion" | "clientes";
   /**
    * TED: hide this group outside its area.
    * Hub `/ted` shows every group. Omit to always show (Usuarios, Notificaciones).

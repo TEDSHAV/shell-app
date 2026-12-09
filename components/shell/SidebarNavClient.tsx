@@ -111,8 +111,14 @@ function is_group_collapsible(
 
 function resolve_reportes_department(
   pathname: string,
-): "negocios" | "marketing" | "administracion" | null {
+): "negocios" | "marketing" | "administracion" | "clientes" | null {
   if (pathname === "/reportes" || pathname === "/reportes/") return null;
+  if (
+    pathname.startsWith("/reportes/cierre-kof-2026") ||
+    pathname.startsWith("/reportes/clientes")
+  ) {
+    return "clientes";
+  }
   if (pathname.startsWith("/reportes/marketing")) return "marketing";
   if (pathname.startsWith("/reportes/administracion")) return "administracion";
   if (
@@ -522,7 +528,9 @@ export function SidebarNavClient({
                 ? " · Marketing"
                 : reportes_department === "administracion"
                   ? " · Administración"
-                  : ""}
+                  : reportes_department === "clientes"
+                    ? " · Reportes Clientes"
+                    : ""}
           </span>
         </div>
       )}

@@ -812,6 +812,17 @@ export const apps: AppConfig[] = [
           },
         ],
       },
+      {
+        groupLabel: "CLIENTES CLAVE",
+        department: "clientes",
+        links: [
+          {
+            label: "Coca-Cola FEMSA 2026",
+            path: "/cierre-kof-2026",
+            icon: BarChart2,
+          },
+        ],
+      },
       buildRequisicionesNavGroup("negocios"),
     ],
   }),
