@@ -3,7 +3,11 @@ export type DevDbTarget = "staging" | "production";
 export const DEV_DB_COOKIE = "sha-dev-db";
 
 export function is_dev_db_switcher_enabled(): boolean {
-  return process.env.NODE_ENV === "development";
+  return (
+    process.env.NODE_ENV === "development" ||
+    process.env.ENABLE_DB_SWITCHER === "true" ||
+    process.env.NEXT_PUBLIC_ENABLE_DB_SWITCHER === "true"
+  );
 }
 
 export function parse_dev_db_target(raw: string | null | undefined): DevDbTarget {
