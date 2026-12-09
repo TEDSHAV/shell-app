@@ -625,6 +625,15 @@ export const apps: AppConfig[] = [
             ],
           },
           {
+            label: "Métricas clientes",
+            path: "/reportes/metricas-clientes",
+            icon: Building2,
+            requiredPermissions: [
+              "reportes:access:presupuestos",
+              "reportes:comparativa-ejecutivos:access",
+            ],
+          },
+          {
             label: "Indicador horas dictadas",
             path: "/reportes/horas-dictadas",
             icon: Clock,
@@ -697,6 +706,15 @@ export const apps: AppConfig[] = [
             label: "Presupuestos",
             path: "/presupuestos",
             icon: BarChart2,
+            requiredPermissions: [
+              "reportes:access:presupuestos",
+              "reportes:comparativa-ejecutivos:access",
+            ],
+          },
+          {
+            label: "Métricas clientes",
+            path: "/metricas-clientes",
+            icon: Building2,
             requiredPermissions: [
               "reportes:access:presupuestos",
               "reportes:comparativa-ejecutivos:access",
