@@ -50,7 +50,13 @@ export async function canAccessSgestionReportes(): Promise<boolean> {
   if (await isSgestionAdmin()) return true;
   if (await isSgestionGestorClientes()) return true;
   if (await isSgestionGestorMarketing()) return true;
-  const perms = await getUserPermissionsByApp();
+  const [roles, perms] = await Promise.all([
+    getUserRolesByApp(),
+    getUserPermissionsByApp(),
+  ]);
+  if (roles.reportes_clientes) return true;
+  const rcPerms = perms.reportes_clientes ?? [];
+  if (rcPerms.length > 0) return true;
   const sgestion = perms.sgestion ?? [];
   return (
     sgestion.includes("reportes:access:presupuestos") ||
