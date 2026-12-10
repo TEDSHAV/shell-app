@@ -52,6 +52,8 @@ import {
   Wallet,
   AlertOctagon,
   GitFork,
+  Link2,
+  Upload,
 } from "lucide-react";
 import { build_app_config } from "@/lib/app-theme";
 import { AppConfig, AppGroupConfig, NavGroup, NavLink } from "@/types";
@@ -813,13 +815,39 @@ export const apps: AppConfig[] = [
         ],
       },
       {
-        groupLabel: "CLIENTES CLAVE",
+        groupLabel: "COCA-COLA FEMSA 2026",
         department: "clientes",
         links: [
           {
-            label: "Coca-Cola FEMSA 2026",
+            label: "Resumen del Cierre",
             path: "/cierre-kof-2026",
+            icon: LayoutDashboard,
+          },
+          {
+            label: "Actualizar Datos (Excel)",
+            path: "/cierre-kof-2026/actualizar",
+            icon: Upload,
+          },
+          {
+            label: "Pendientes y Notas",
+            path: "/cierre-kof-2026/revision",
+            icon: ClipboardCheck,
+          },
+        ],
+      },
+      {
+        groupLabel: "ENTREGA AL CLIENTE",
+        department: "clientes",
+        links: [
+          {
+            label: "Ver Informe",
+            path: "/cierre-kof-2026/informe",
             icon: BarChart2,
+          },
+          {
+            label: "Enlaces para el Cliente",
+            path: "/cierre-kof-2026/enlaces",
+            icon: Link2,
           },
         ],
       },
