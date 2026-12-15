@@ -9,12 +9,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import {
   Building2,
   ImagePlus,
   Loader2,
-  Search,
   Trash2,
   Upload,
 } from "lucide-react";
@@ -24,6 +22,7 @@ import {
 } from "@/actions/credenciales-clientes";
 import { compressImage } from "@/lib/image-compression";
 import type { ClienteCompanyOption } from "@/types/credenciales-clientes";
+import { CompanyCombobox } from "./CompanyCombobox";
 
 interface EmpresaLogoModalProps {
   open: boolean;
@@ -41,9 +40,8 @@ export function EmpresaLogoModal({
   onLogoUpdated,
 }: EmpresaLogoModalProps) {
   const [selectedEmpresaId, setSelectedEmpresaId] = useState<number | null>(
-    initialEmpresaId,
+    null,
   );
-  const [search, setSearch] = useState("");
   const [uploading, setUploading] = useState(false);
   const [removing, setRemoving] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -54,16 +52,6 @@ export function EmpresaLogoModal({
     () => companies.find((c) => c.id === activeEmpresaId) || null,
     [companies, activeEmpresaId],
   );
-
-  const filteredCompanies = useMemo(() => {
-    const q = search.trim().toLowerCase();
-    if (!q) return companies;
-    return companies.filter(
-      (c) =>
-        c.razon_social.toLowerCase().includes(q) ||
-        c.rif.toLowerCase().includes(q),
-    );
-  }, [companies, search]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -115,68 +103,53 @@ export function EmpresaLogoModal({
         }
       }}
     >
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-w-lg overflow-visible">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Building2 className="h-5 w-5 text-cyan-600" />
             Logos del Portal de Clientes
           </DialogTitle>
           <DialogDescription>
-            El logo de la empresa se muestra en la pantalla de acceso QR y en
-            el panel del cliente.
+            El logo de la empresa se muestra en la pantalla de acceso rápido y
+            en el panel del cliente.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
-          <div className="space-y-2">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-              <Input
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                placeholder="Buscar empresa..."
-                className="h-8 pl-8 text-xs"
-              />
-            </div>
-            <select
-              value={activeCompany?.id ?? ""}
-              onChange={(e) => {
-                setSelectedEmpresaId(
-                  e.target.value ? Number(e.target.value) : null,
-                );
-                setError(null);
-              }}
-              className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-cyan-500 focus:outline-none"
-            >
-              <option value="">Seleccionar empresa...</option>
-              {filteredCompanies.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.razon_social} ({c.rif}) {c.logo_url ? "· Con logo" : ""}
-                </option>
-              ))}
-            </select>
-          </div>
+        <div className="min-w-0 space-y-4">
+          <CompanyCombobox
+            companies={companies}
+            value={activeEmpresaId}
+            onChange={(id) => {
+              setSelectedEmpresaId(id);
+              setError(null);
+            }}
+            placeholder="Buscar empresa por nombre o RIF..."
+            showLogoBadge
+          />
 
           {activeCompany && (
-            <div className="flex items-center gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4">
-              {activeCompany.logo_url ? (
-                <img
-                  src={activeCompany.logo_url}
-                  alt={activeCompany.razon_social}
-                  className="h-16 w-16 rounded-xl border border-slate-200 bg-white object-contain p-1.5 shadow-xs"
-                />
-              ) : (
-                <div className="flex h-16 w-16 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400">
-                  <Building2 className="h-7 w-7" />
+            <div className="flex flex-col gap-4 rounded-xl border border-slate-200 bg-slate-50 p-4 sm:flex-row sm:items-center">
+              <div className="flex min-w-0 flex-1 items-center gap-3">
+                {activeCompany.logo_url ? (
+                  <img
+                    src={activeCompany.logo_url}
+                    alt={activeCompany.razon_social}
+                    className="h-14 w-14 shrink-0 rounded-xl border border-slate-200 bg-white object-contain p-1.5 shadow-xs"
+                  />
+                ) : (
+                  <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-400">
+                    <Building2 className="h-6 w-6" />
+                  </div>
+                )}
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-sm font-semibold text-slate-900">
+                    {activeCompany.razon_social}
+                  </p>
+                  <p className="text-xs text-slate-500">{activeCompany.rif}</p>
                 </div>
-              )}
-              <div className="min-w-0 flex-1">
-                <p className="truncate text-sm font-semibold text-slate-900">
-                  {activeCompany.razon_social}
-                </p>
-                <p className="text-xs text-slate-500">{activeCompany.rif}</p>
               </div>
-              <div className="flex flex-col gap-2">
+
+              <div className="flex flex-row gap-2 sm:flex-col">
                 <input
                   ref={fileInputRef}
                   type="file"
@@ -190,7 +163,7 @@ export function EmpresaLogoModal({
                   variant="outline"
                   disabled={uploading}
                   onClick={() => fileInputRef.current?.click()}
-                  className="gap-1.5 text-xs"
+                  className="flex-1 gap-1.5 text-xs"
                 >
                   {uploading ? (
                     <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -208,7 +181,7 @@ export function EmpresaLogoModal({
                     variant="outline"
                     disabled={removing}
                     onClick={handleRemoveLogo}
-                    className="gap-1.5 border-red-200 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
+                    className="flex-1 gap-1.5 border-red-200 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
                   >
                     {removing ? (
                       <Loader2 className="h-3.5 w-3.5 animate-spin" />

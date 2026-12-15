@@ -19,9 +19,9 @@ import {
   Eye,
   EyeOff,
   Wand2,
-  Search,
   AlertCircle,
 } from "lucide-react";
+import { CompanyCombobox } from "./CompanyCombobox";
 import {
   createClienteCredentials,
   updateClienteCredentials,
@@ -69,7 +69,6 @@ export function CredentialFormModal({
 }: CredentialFormModalProps) {
   const isEdit = Boolean(editingCredential);
   const [empresaId, setEmpresaId] = useState<number | null>(null);
-  const [companySearch, setCompanySearch] = useState("");
   const [username, setUsername] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [password, setPassword] = useState("");
@@ -85,7 +84,6 @@ export function CredentialFormModal({
     if (!open) return;
     setError(null);
     setShowPassword(false);
-    setCompanySearch("");
 
     if (editingCredential) {
       setEmpresaId(editingCredential.empresa_id);
@@ -115,7 +113,7 @@ export function CredentialFormModal({
       } else {
         setLoadingCurrentPassword(false);
         setCurrentPasswordHint(
-          "Esta cuenta fue creada antes del módulo de bóveda. Escribe una nueva contraseña para guardarla recuperable (o déjalo vacío para mantener la actual).",
+          "Escribe una nueva contraseña para dejarla disponible en el directorio (o déjalo vacío para mantener la actual).",
         );
       }
     } else {
@@ -129,16 +127,6 @@ export function CredentialFormModal({
       setCurrentPasswordHint(null);
     }
   }, [open, editingCredential, defaultEmpresaId]);
-
-  const filteredCompanies = useMemo(() => {
-    const q = companySearch.trim().toLowerCase();
-    if (!q) return companies;
-    return companies.filter(
-      (c) =>
-        c.razon_social.toLowerCase().includes(q) ||
-        c.rif.toLowerCase().includes(q),
-    );
-  }, [companies, companySearch]);
 
   const empresaSedes = useMemo(
     () => (empresaId ? sedes.filter((s) => s.id_empresa === empresaId) : []),
@@ -234,33 +222,17 @@ export function CredentialFormModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           {!isEdit ? (
-            <div className="space-y-2">
-              <Label className="text-xs font-semibold">Empresa Cliente</Label>
-              <div className="relative">
-                <Search className="pointer-events-none absolute left-2.5 top-2.5 h-3.5 w-3.5 text-slate-400" />
-                <Input
-                  value={companySearch}
-                  onChange={(e) => setCompanySearch(e.target.value)}
-                  placeholder="Filtrar empresas por nombre o RIF..."
-                  className="h-8 pl-8 text-xs"
-                />
-              </div>
-              <select
-                value={empresaId ?? ""}
-                onChange={(e) => {
-                  const nextId = e.target.value ? Number(e.target.value) : null;
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Empresa</Label>
+              <CompanyCombobox
+                companies={companies}
+                value={empresaId}
+                onChange={(nextId) => {
                   setEmpresaId(nextId);
                   setSedeIds([]);
                 }}
-                className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-100"
-              >
-                <option value="">Seleccionar empresa...</option>
-                {filteredCompanies.map((c) => (
-                  <option key={c.id} value={c.id}>
-                    {c.razon_social} ({c.rif})
-                  </option>
-                ))}
-              </select>
+                placeholder="Buscar empresa por nombre o RIF..."
+              />
             </div>
           ) : (
             <div className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-2 text-xs text-slate-600">

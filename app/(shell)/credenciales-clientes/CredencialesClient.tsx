@@ -19,7 +19,6 @@ import {
   Trash2,
   Loader2,
   RefreshCw,
-  ShieldCheck,
   ImagePlus,
   RotateCcw,
   AlertCircle,
@@ -191,20 +190,17 @@ export default function CredencialesClient({
   const stats = useMemo(() => {
     let active = 0;
     let inactive = 0;
-    let recoverable = 0;
     const empSet = new Set<number>();
     for (const c of credentials) {
       empSet.add(c.empresa_id);
       if (c.is_active) active++;
       else inactive++;
-      if (c.has_saved_password) recoverable++;
     }
     return {
       total: credentials.length,
       empresas: empSet.size,
       active,
       inactive,
-      recoverable,
     };
   }, [credentials]);
 
@@ -249,7 +245,7 @@ export default function CredencialesClient({
       setRevealedPasswords((prev) => ({ ...prev, [cred.id]: res.password! }));
     } else if (res.unavailable) {
       setError(
-        `La contraseña de "${cred.username}" aún no está en bóveda (se guardará al editarla o cuando el cliente inicie sesión).`,
+        `La contraseña de "${cred.username}" aún no es recuperable (se guardará al editarla o cuando el cliente inicie sesión).`,
       );
     }
   };
@@ -352,8 +348,8 @@ export default function CredencialesClient({
                 Credenciales de Clientes
               </h1>
               <p className="text-sm text-slate-500">
-                Directorio aislado del Portal de Clientes · gestión, bóveda de
-                contraseñas y QR para obsequios.
+                Directorio aislado del Portal de Clientes · gestión de
+                contraseñas y QR para acceso rápido al portal de clientes.
               </p>
             </div>
           </div>
@@ -404,12 +400,12 @@ export default function CredencialesClient({
       </div>
 
       {/* KPI Strip */}
-      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
           <p className="text-xs font-medium text-slate-500">Total Cuentas</p>
           <p className="mt-1 text-2xl font-bold text-slate-900">{stats.total}</p>
           <p className="mt-0.5 text-[11px] text-slate-400">
-            En {stats.empresas} empresas cliente
+            En {stats.empresas} {stats.empresas === 1 ? "empresa" : "empresas"}
           </p>
         </div>
         <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-4 shadow-xs">
@@ -428,22 +424,6 @@ export default function CredencialesClient({
           </p>
           <p className="mt-0.5 text-[11px] text-slate-400">
             Suspendidas temporalmente
-          </p>
-        </div>
-        <div className="rounded-xl border border-cyan-200/80 bg-cyan-50/40 p-4 shadow-xs">
-          <div className="flex items-center gap-1.5 text-xs font-medium text-cyan-800">
-            <ShieldCheck className="h-3.5 w-3.5" />
-            Clave en Bóveda
-          </div>
-          <p className="mt-1 text-2xl font-bold text-cyan-950">
-            {stats.recoverable}
-            <span className="text-sm font-medium text-cyan-700">
-              {" "}
-              / {stats.total}
-            </span>
-          </p>
-          <p className="mt-0.5 text-[11px] text-cyan-700/80">
-            Las legadas se capturan al entrar o editar
           </p>
         </div>
       </div>
@@ -644,7 +624,202 @@ export default function CredencialesClient({
             </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
+          <>
+            {/* Mobile Card List */}
+            <div className="divide-y divide-slate-100 md:hidden">
+              {filteredCredentials.map((cred) => {
+                const revealed = revealedPasswords[cred.id];
+                const isRevealing = revealingId === cred.id;
+
+                return (
+                  <div
+                    key={cred.id}
+                    className={`space-y-3 p-4 ${
+                      !cred.is_active ? "bg-slate-50/60 opacity-80" : ""
+                    }`}
+                  >
+                    <div className="flex items-start justify-between gap-3">
+                      <div className="flex min-w-0 items-start gap-2.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setLogoModalEmpresaId(cred.empresa_id);
+                            setLogoModalOpen(true);
+                          }}
+                          className="flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white"
+                          title="Gestionar logo de empresa"
+                        >
+                          {cred.empresa_logo_url ? (
+                            <img
+                              src={cred.empresa_logo_url}
+                              alt={cred.empresa_nombre}
+                              className="h-full w-full object-contain p-0.5"
+                            />
+                          ) : (
+                            <Building2 className="h-4 w-4 text-slate-400" />
+                          )}
+                        </button>
+                        <div className="min-w-0">
+                          <p className="truncate text-sm font-semibold text-slate-900">
+                            {cred.empresa_nombre}
+                          </p>
+                          <p className="text-xs text-slate-500">
+                            {cred.empresa_rif}
+                          </p>
+                        </div>
+                      </div>
+                      <span
+                        className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                          cred.is_active
+                            ? "bg-emerald-100 text-emerald-700"
+                            : "bg-slate-200 text-slate-600"
+                        }`}
+                      >
+                        {cred.is_active ? "Activo" : "Inactivo"}
+                      </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 px-3 py-2 text-xs">
+                      <div className="min-w-0">
+                        <span className="font-mono font-semibold text-slate-900">
+                          {cred.username}
+                        </span>
+                        {cred.display_name && (
+                          <p className="truncate text-[11px] text-slate-500">
+                            {cred.display_name}
+                          </p>
+                        )}
+                      </div>
+                      {cred.sedes.length > 0 ? (
+                        <span className="inline-flex items-center gap-1 rounded border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] text-blue-700">
+                          <MapPin className="h-3 w-3 shrink-0" />
+                          {cred.sedes.length === 1
+                            ? cred.sedes[0].nombre_sede
+                            : `${cred.sedes.length} sedes`}
+                        </span>
+                      ) : cred.ciudad_nombre ? (
+                        <span className="inline-flex items-center gap-1 rounded border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] text-indigo-700">
+                          <MapPin className="h-3 w-3 shrink-0" />
+                          {cred.ciudad_nombre}
+                        </span>
+                      ) : (
+                        <span className="text-[11px] text-slate-400">
+                          Todas las sedes
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="flex items-center justify-between gap-2">
+                      {cred.has_saved_password ? (
+                        <div className="flex min-w-0 items-center gap-1">
+                          <code className="truncate rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-800">
+                            {revealed !== undefined ? revealed : "••••••••••"}
+                          </code>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleRevealPassword(cred)}
+                            disabled={isRevealing}
+                            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"
+                            title={revealed !== undefined ? "Ocultar" : "Mostrar"}
+                          >
+                            {isRevealing ? (
+                              <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                            ) : revealed !== undefined ? (
+                              <EyeOff className="h-3.5 w-3.5" />
+                            ) : (
+                              <Eye className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleCopyPassword(cred)}
+                            className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100"
+                            title="Copiar contraseña"
+                          >
+                            {copiedKey === `pwd-${cred.id}` ? (
+                              <Check className="h-3.5 w-3.5 text-emerald-600" />
+                            ) : (
+                              <Copy className="h-3.5 w-3.5" />
+                            )}
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCredential(cred);
+                            setFormOpen(true);
+                          }}
+                          className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800"
+                        >
+                          <Lock className="h-3 w-3" />
+                          Definir o esperar login
+                        </button>
+                      )}
+
+                      <div className="flex shrink-0 items-center gap-1">
+                        <button
+                          type="button"
+                          onClick={() => handleCopyAccessBundle(cred)}
+                          className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700"
+                          title="Copiar acceso"
+                        >
+                          {copiedKey === `bundle-${cred.id}` ? (
+                            <Check className="h-3.5 w-3.5 text-emerald-600" />
+                          ) : (
+                            <Copy className="h-3.5 w-3.5 text-slate-500" />
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setQrCredential(cred)}
+                          className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700"
+                          title="QR para acceso rápido a portal de clientes"
+                        >
+                          <QrCode className="h-3.5 w-3.5" />
+                          QR
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingCredential(cred);
+                            setFormOpen(true);
+                          }}
+                          className="rounded-md p-1.5 text-blue-600 hover:bg-blue-50"
+                          title="Editar"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleToggleActive(cred)}
+                          disabled={togglingId === cred.id}
+                          className="rounded-md p-1.5 hover:bg-slate-100"
+                          title={cred.is_active ? "Desactivar" : "Activar"}
+                        >
+                          <Power
+                            className={`h-4 w-4 ${
+                              cred.is_active ? "text-emerald-600" : "text-slate-400"
+                            }`}
+                          />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDelete(cred)}
+                          className="rounded-md p-1.5 text-red-500 hover:bg-red-50"
+                          title="Eliminar"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Desktop Table */}
+            <div className="hidden overflow-x-auto md:block">
             <table className="w-full text-left text-sm">
               <thead>
                 <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
@@ -806,7 +981,7 @@ export default function CredencialesClient({
                               setFormOpen(true);
                             }}
                             className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
-                            title="Aún sin copia en bóveda; se captura automáticamente cuando el cliente inicie sesión o al asignar una contraseña aquí."
+                            title="Se guarda automáticamente cuando el cliente inicie sesión o al asignar una contraseña aquí."
                           >
                             <Lock className="h-3 w-3" />
                             Pendiente (definir o esperar login)
@@ -839,7 +1014,7 @@ export default function CredencialesClient({
                             type="button"
                             onClick={() => setQrCredential(cred)}
                             className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
-                            title="Generar y descargar QR imprimible para obsequios"
+                            title="QR para acceso rápido a portal de clientes"
                           >
                             <QrCode className="h-3.5 w-3.5" />
                             QR
@@ -886,6 +1061,7 @@ export default function CredencialesClient({
               </tbody>
             </table>
           </div>
+          </>
         )}
       </div>
 

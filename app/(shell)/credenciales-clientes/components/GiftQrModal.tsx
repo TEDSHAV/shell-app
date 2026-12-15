@@ -9,7 +9,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import {
   QrCode,
   Download,
@@ -21,6 +20,8 @@ import {
   ShieldAlert,
   Loader2,
   Building2,
+  FileCode2,
+  Image as ImageIcon,
 } from "lucide-react";
 import { regenerateClienteQrTokenAction } from "@/actions/credenciales-clientes";
 import type { ClienteCredentialDirectoryRow } from "@/types/credenciales-clientes";
@@ -44,10 +45,9 @@ export function GiftQrModal({
   const [downloadingCard, setDownloadingCard] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const portalQrUrl =
-    credential?.qr_token
-      ? `${capacitacionBaseUrl}/portal/cliente/acceso/${credential.qr_token}`
-      : "";
+  const portalQrUrl = credential?.qr_token
+    ? `${capacitacionBaseUrl}/portal/cliente/acceso/${credential.qr_token}`
+    : "";
 
   useEffect(() => {
     let active = true;
@@ -151,26 +151,25 @@ export function GiftQrModal({
       const ctx = canvas.getContext("2d");
       if (!ctx) throw new Error("Canvas no disponible");
 
-      // Background
       ctx.fillStyle = "#ffffff";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-      // Outer subtle border
       ctx.strokeStyle = "#e2e8f0";
       ctx.lineWidth = 4;
       ctx.strokeRect(24, 24, canvas.width - 48, canvas.height - 48);
 
-      // Emerald top accent bar
       ctx.fillStyle = "#059669";
       ctx.fillRect(24, 24, canvas.width - 48, 22);
 
-      // Header text
       ctx.textAlign = "center";
       ctx.fillStyle = "#059669";
       ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
-      ctx.fillText("PORTAL DE CLIENTES · SHA DE VENEZUELA", canvas.width / 2, 125);
+      ctx.fillText(
+        "PORTAL DE CLIENTES · SHA DE VENEZUELA",
+        canvas.width / 2,
+        125,
+      );
 
-      // Company Name (wrapped max 2 lines)
       ctx.fillStyle = "#0f172a";
       ctx.font = "bold 42px system-ui, -apple-system, sans-serif";
       const words = credential.empresa_nombre.split(/\s+/);
@@ -201,7 +200,6 @@ export function GiftQrModal({
       ctx.font = "500 28px system-ui, -apple-system, sans-serif";
       ctx.fillText(scopeLabel.slice(0, 62), canvas.width / 2, subY);
 
-      // QR frame box
       const qrBoxSize = 760;
       const qrX = (canvas.width - qrBoxSize) / 2;
       const qrY = 390;
@@ -219,7 +217,6 @@ export function GiftQrModal({
       });
       ctx.drawImage(qrImg, qrX, qrY, qrBoxSize, qrBoxSize);
 
-      // Footer instructions
       ctx.fillStyle = "#0f172a";
       ctx.font = "bold 32px system-ui, -apple-system, sans-serif";
       ctx.fillText(
@@ -266,7 +263,7 @@ export function GiftQrModal({
   const handleRegenerateToken = async () => {
     if (!credential) return;
     const confirmed = window.confirm(
-      `¿Regenerar el enlace QR de "${credential.username}"?\n\nATENCIÓN: Los obsequios físicos o códigos QR ya impresos con el enlace anterior dejarán de funcionar inmediatamente.`,
+      `¿Regenerar el enlace QR de "${credential.username}"?\n\nATENCIÓN: Los materiales o códigos QR ya impresos con el enlace anterior dejarán de funcionar inmediatamente.`,
     );
     if (!confirmed) return;
 
@@ -284,28 +281,27 @@ export function GiftQrModal({
 
   return (
     <Dialog open={Boolean(credential)} onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-w-xl">
+      <DialogContent className="w-[calc(100vw-1.5rem)] max-w-lg overflow-x-hidden p-5 sm:p-6">
         <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <QrCode className="h-5 w-5 text-emerald-600" />
-            QR Imprimible para Obsequios
+          <DialogTitle className="flex items-center gap-2 text-base sm:text-lg">
+            <QrCode className="h-5 w-5 shrink-0 text-emerald-600" />
+            <span>QR para Acceso Rápido al Portal de Clientes</span>
           </DialogTitle>
-          <DialogDescription>
-            Enlace permanente e independiente de la contraseña: si la clave
-            cambia en el futuro, los QRs ya impresos seguirán funcionando sin
-            reimprimir.
+          <DialogDescription className="text-xs sm:text-sm">
+            Enlace permanente independiente de la contraseña: si la clave
+            cambia en el futuro, los QR impresos siguen funcionando.
           </DialogDescription>
         </DialogHeader>
 
         {credential && (
-          <div className="space-y-4">
+          <div className="min-w-0 w-full space-y-4">
             {/* Branded context strip */}
-            <div className="flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
+            <div className="flex min-w-0 items-center gap-3 rounded-xl border border-slate-200 bg-slate-50/70 p-3">
               {credential.empresa_logo_url ? (
                 <img
                   src={credential.empresa_logo_url}
                   alt={credential.empresa_nombre}
-                  className="h-10 w-10 rounded-lg border border-slate-200 bg-white object-contain p-1 shrink-0"
+                  className="h-10 w-10 shrink-0 rounded-lg border border-slate-200 bg-white object-contain p-1"
                 />
               ) : (
                 <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-400">
@@ -317,8 +313,13 @@ export function GiftQrModal({
                   {credential.empresa_nombre}
                 </p>
                 <p className="truncate text-xs text-slate-500">
-                  Usuario: <span className="font-mono font-medium text-slate-700">{credential.username}</span>
-                  {credential.display_name ? ` · ${credential.display_name}` : ""}
+                  Usuario:{" "}
+                  <span className="font-mono font-medium text-slate-700">
+                    {credential.username}
+                  </span>
+                  {credential.display_name
+                    ? ` · ${credential.display_name}`
+                    : ""}
                 </p>
               </div>
               <span
@@ -342,50 +343,52 @@ export function GiftQrModal({
               </div>
             )}
 
-            {/* Live QR SVG preview */}
-            <div className="flex flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-6">
+            {/* Live QR SVG preview + wrapped URL bar */}
+            <div className="flex min-w-0 flex-col items-center justify-center rounded-2xl border border-slate-200 bg-white p-4 sm:p-5">
               {svgMarkup ? (
                 <div
-                  className="h-52 w-52 overflow-hidden rounded-xl border border-slate-100 bg-white p-2 shadow-xs [&>svg]:h-full [&>svg]:w-full"
+                  className="h-44 w-44 overflow-hidden rounded-xl border border-slate-100 bg-white p-2 shadow-xs sm:h-48 sm:w-48 [&>svg]:h-full [&>svg]:w-full"
                   dangerouslySetInnerHTML={{ __html: svgMarkup }}
                 />
               ) : (
-                <div className="flex h-52 w-52 items-center justify-center text-xs text-slate-400">
+                <div className="flex h-44 w-44 items-center justify-center text-xs text-slate-400 sm:h-48 sm:w-48">
                   Generando código QR...
                 </div>
               )}
 
-              <div className="mt-4 flex w-full items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
-                <code className="min-w-0 flex-1 truncate text-xs text-slate-700">
+              <div className="mt-4 flex w-full min-w-0 items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-3 py-2">
+                <code className="min-w-0 flex-1 break-all text-[11px] leading-snug text-slate-700 sm:text-xs">
                   {portalQrUrl}
                 </code>
-                <button
-                  type="button"
-                  onClick={handleCopyUrl}
-                  className="inline-flex shrink-0 items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200/70"
-                  title="Copiar enlace"
-                >
-                  {copiedUrl ? (
-                    <>
-                      <Check className="h-3.5 w-3.5 text-emerald-600" />
-                      Copiado
-                    </>
-                  ) : (
-                    <>
-                      <Copy className="h-3.5 w-3.5" />
-                      Copiar
-                    </>
-                  )}
-                </button>
-                <a
-                  href={portalQrUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex shrink-0 items-center rounded-md p-1 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
-                  title="Probar enlace en nueva pestaña"
-                >
-                  <ExternalLink className="h-3.5 w-3.5" />
-                </a>
+                <div className="flex shrink-0 items-center gap-1">
+                  <button
+                    type="button"
+                    onClick={handleCopyUrl}
+                    className="inline-flex items-center gap-1 rounded-md px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-200/70"
+                    title="Copiar enlace"
+                  >
+                    {copiedUrl ? (
+                      <>
+                        <Check className="h-3.5 w-3.5 text-emerald-600" />
+                        <span className="hidden sm:inline">Copiado</span>
+                      </>
+                    ) : (
+                      <>
+                        <Copy className="h-3.5 w-3.5" />
+                        <span className="hidden sm:inline">Copiar</span>
+                      </>
+                    )}
+                  </button>
+                  <a
+                    href={portalQrUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center rounded-md p-1.5 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900"
+                    title="Probar enlace en nueva pestaña"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" />
+                  </a>
+                </div>
               </div>
             </div>
 
@@ -395,50 +398,94 @@ export function GiftQrModal({
               </div>
             )}
 
-            {/* Download options */}
-            <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
-              <Button
+            {/* Download options with crystal-clear explanations */}
+            <div className="space-y-2">
+              <p className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+                Elige el formato a descargar
+              </p>
+
+              <button
                 type="button"
-                variant="outline"
                 onClick={handleDownloadSvg}
-                className="justify-center gap-1.5 text-xs"
+                className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition-colors hover:border-blue-300 hover:bg-blue-50/40"
               >
-                <Download className="h-3.5 w-3.5 text-blue-600" />
-                QR Vector (SVG)
-              </Button>
-              <Button
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-50 text-blue-600">
+                  <FileCode2 className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-900 sm:text-sm">
+                    QR Vector (SVG) —{" "}
+                    <span className="font-normal text-blue-700">
+                      Ideal para diseño e imprenta
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Solo el código QR en formato vectorial editable (no se
+                    pixela al ampliar; para grabado láser, serigrafía o artes).
+                  </p>
+                </div>
+                <Download className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
+
+              <button
                 type="button"
-                variant="outline"
                 onClick={handleDownloadPng}
-                className="justify-center gap-1.5 text-xs"
+                className="flex w-full items-center gap-3 rounded-xl border border-slate-200 bg-white p-3 text-left transition-colors hover:border-slate-300 hover:bg-slate-50"
               >
-                <Download className="h-3.5 w-3.5 text-slate-600" />
-                QR Alta Res (PNG)
-              </Button>
-              <Button
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-slate-700">
+                  <ImageIcon className="h-4 w-4" />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-900 sm:text-sm">
+                    QR Alta Resolución (PNG) —{" "}
+                    <span className="font-normal text-slate-600">
+                      Imagen lista 1200×1200 px
+                    </span>
+                  </p>
+                  <p className="text-[11px] text-slate-500">
+                    Solo el código QR como imagen nítida para pegar en Word,
+                    Canva, presentaciones o correos.
+                  </p>
+                </div>
+                <Download className="h-4 w-4 shrink-0 text-slate-400" />
+              </button>
+
+              <button
                 type="button"
                 onClick={handleDownloadPrintCard}
                 disabled={downloadingCard}
-                className="justify-center gap-1.5 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
+                className="flex w-full items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/70 p-3 text-left transition-colors hover:border-emerald-300 hover:bg-emerald-50 disabled:opacity-60"
               >
-                {downloadingCard ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Printer className="h-3.5 w-3.5" />
-                )}
-                Tarjeta Imprimible
-              </Button>
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                  {downloadingCard ? (
+                    <Loader2 className="h-4 w-4 animate-spin" />
+                  ) : (
+                    <Printer className="h-4 w-4" />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-emerald-950 sm:text-sm">
+                    Tarjeta Lista para Imprimir (PNG)
+                  </p>
+                  <p className="text-[11px] text-emerald-800/80">
+                    Arte completo listo con el nombre de la empresa, usuario,
+                    QR e instrucciones de escaneo (sin editar nada adicional).
+                  </p>
+                </div>
+                <Download className="h-4 w-4 shrink-0 text-emerald-700" />
+              </button>
             </div>
 
-            <div className="flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
-              <span>
-                SVG recomendado para grabado láser, serigrafía o imprenta.
+            <div className="flex flex-col gap-2 border-t border-slate-100 pt-3 text-xs text-slate-500 sm:flex-row sm:items-center sm:justify-between">
+              <span className="text-[11px] text-slate-400">
+                Si un material impreso se extravía, puedes invalidar el enlace
+                actual.
               </span>
               <button
                 type="button"
                 onClick={handleRegenerateToken}
                 disabled={regenerating}
-                className="inline-flex items-center gap-1 font-medium text-amber-700 hover:text-amber-900 disabled:opacity-50"
+                className="inline-flex shrink-0 items-center gap-1 self-start font-medium text-amber-700 hover:text-amber-900 disabled:opacity-50 sm:self-auto"
               >
                 {regenerating ? (
                   <Loader2 className="h-3.5 w-3.5 animate-spin" />
