@@ -1,903 +1,958 @@
 "use client";
 
-import { useState, useEffect, useCallback, useRef } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { MultiSelect } from "@/components/ui/multi-select";
 import {
   KeyRound,
   Plus,
-  Trash2,
-  Loader2,
-  AlertCircle,
-  CheckCircle2,
-  Building2,
-  Power,
   Search,
+  Building2,
+  MapPin,
+  Eye,
+  EyeOff,
   Copy,
   Check,
-  MapPin,
-  ImagePlus,
-  Upload,
+  QrCode,
   Pencil,
-  Save,
+  Power,
+  Trash2,
+  Loader2,
+  RefreshCw,
+  ShieldCheck,
+  ImagePlus,
+  RotateCcw,
+  AlertCircle,
+  CheckCircle2,
+  Lock,
 } from "lucide-react";
 import {
-  getClienteCompanies,
-  getClienteCredentials,
-  createClienteCredentials,
-  deleteClienteCredentials,
+  getCredentialsDirectoryAction,
+  revealClientePasswordAction,
   updateClienteCredentials,
-  getEmpresaLogoAction,
-  uploadEmpresaLogoAction,
-  removeEmpresaLogoAction,
-  getCompaniesAndCities,
-  getSedesByEmpresaAction,
+  deleteClienteCredentials,
 } from "@/actions/credenciales-clientes";
-import { compressImage } from "@/lib/image-compression";
-import type { ClienteCredential } from "@/types/credenciales-clientes";
-import type { City, Sede } from "@/types/credenciales-clientes";
+import type {
+  City,
+  ClienteCompanyOption,
+  ClienteCredentialDirectoryRow,
+  Sede,
+} from "@/types/credenciales-clientes";
+import { GiftQrModal } from "./components/GiftQrModal";
+import { CredentialFormModal } from "./components/CredentialFormModal";
+import { EmpresaLogoModal } from "./components/EmpresaLogoModal";
 
-export default function CredencialesClient() {
-  const [companies, setCompanies] = useState<
-    { id: number; razon_social: string; rif: string }[]
-  >([]);
-  const [selectedCompanyId, setSelectedCompanyId] = useState<number | null>(
+interface CredencialesClientProps {
+  capacitacionBaseUrl: string;
+}
+
+type StatusFilter = "todos" | "activos" | "inactivos";
+
+export default function CredencialesClient({
+  capacitacionBaseUrl,
+}: CredencialesClientProps) {
+  const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [bannerSuccess, setBannerSuccess] = useState<{
+    message: string;
+    copyBlock?: string;
+  } | null>(null);
+
+  const [credentials, setCredentials] = useState<ClienteCredentialDirectoryRow[]>([]);
+  const [companies, setCompanies] = useState<ClienteCompanyOption[]>([]);
+  const [cities, setCities] = useState<City[]>([]);
+  const [sedes, setSedes] = useState<Sede[]>([]);
+
+  // Filters
+  const [searchQuery, setSearchQuery] = useState("");
+  const [companyFilter, setCompanyFilter] = useState<number | "all">("all");
+  const [scopeFilter, setScopeFilter] = useState<string>("all"); // "all" | "full" | "sede:<id>" | "city:<id>"
+  const [statusFilter, setStatusFilter] = useState<StatusFilter>("todos");
+
+  // Revealed passwords cache (explicitly loaded per row on staff click)
+  const [revealedPasswords, setRevealedPasswords] = useState<Record<number, string>>({});
+  const [revealingId, setRevealingId] = useState<number | null>(null);
+  const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [togglingId, setTogglingId] = useState<number | null>(null);
+
+  // Modals
+  const [qrCredential, setQrCredential] =
+    useState<ClienteCredentialDirectoryRow | null>(null);
+  const [formOpen, setFormOpen] = useState(false);
+  const [editingCredential, setEditingCredential] =
+    useState<ClienteCredentialDirectoryRow | null>(null);
+  const [logoModalEmpresaId, setLogoModalEmpresaId] = useState<number | null>(
     null,
   );
-  const [companySearch, setCompanySearch] = useState("");
-  const [showCompanyDropdown, setShowCompanyDropdown] = useState(false);
-  const [credentials, setCredentials] = useState<ClienteCredential[]>([]);
-  const [loadingCompanies, setLoadingCompanies] = useState(true);
-  const [loadingCreds, setLoadingCreds] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const [success, setSuccess] = useState<string | null>(null);
-  const [savedPassword, setSavedPassword] = useState("");
-  const [savedUsername, setSavedUsername] = useState("");
-  const [copied, setCopied] = useState(false);
-  const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const searchInputRef = useRef<HTMLInputElement>(null);
+  const [logoModalOpen, setLogoModalOpen] = useState(false);
 
-  // New credential form
-  const [newUsername, setNewUsername] = useState("");
-  const [newPassword, setNewPassword] = useState("");
-  const [newDisplayName, setNewDisplayName] = useState("");
-  const [newSedeIds, setNewSedeIds] = useState<number[]>([]);
-  const [newCityId, setNewCityId] = useState<number | null>(null);
-  const [sedes, setSedes] = useState<Sede[]>([]);
-  const [isLoadingSedes, setIsLoadingSedes] = useState(false);
-  const [cities, setCities] = useState<City[]>([]);
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [isUploadingLogo, setIsUploadingLogo] = useState(false);
-  const [isRemovingLogo, setIsRemovingLogo] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
-
-  // Edit credential state
-  const [editingCredId, setEditingCredId] = useState<number | null>(null);
-  const [editUsername, setEditUsername] = useState("");
-  const [editPassword, setEditPassword] = useState("");
-  const [editDisplayName, setEditDisplayName] = useState("");
-  const [editSedeIds, setEditSedeIds] = useState<number[]>([]);
-  const [editCityId, setEditCityId] = useState<number | null>(null);
-  const [savingEdit, setSavingEdit] = useState(false);
-
-  useEffect(() => {
-    async function loadCompanies() {
-      setLoadingCompanies(true);
-      const { data, error } = await getClienteCompanies();
-      if (error) {
-        setError(error);
-      } else if (data) {
-        setCompanies(data);
-      }
-      setLoadingCompanies(false);
-    }
-    loadCompanies();
-  }, []);
-
-  useEffect(() => {
-    async function loadCities() {
-      const result = await getCompaniesAndCities();
-      if (result.success && result.cities) {
-        setCities(result.cities);
-      }
-    }
-    loadCities();
-  }, []);
-
-  // Fetch sedes when a company is selected
-  useEffect(() => {
-    const fetchSedes = async () => {
-      if (selectedCompanyId) {
-        setIsLoadingSedes(true);
-        try {
-          const result = await getSedesByEmpresaAction(selectedCompanyId);
-          if (result.data) {
-            setSedes(result.data);
-          } else {
-            setSedes([]);
-          }
-        } catch (error) {
-          console.error("Error fetching sedes:", error);
-          setSedes([]);
-        } finally {
-          setIsLoadingSedes(false);
-        }
-      } else {
-        setSedes([]);
-      }
-      setNewSedeIds([]);
-      setNewCityId(null);
-    };
-    fetchSedes();
-  }, [selectedCompanyId]);
-
-  // Fetch logo when a company is selected
-  useEffect(() => {
-    const fetchLogo = async () => {
-      if (selectedCompanyId) {
-        try {
-          const result = await getEmpresaLogoAction(selectedCompanyId);
-          setLogoUrl(result.data?.logo_url || null);
-        } catch (error) {
-          console.error("Error fetching logo:", error);
-          setLogoUrl(null);
-        }
-      } else {
-        setLogoUrl(null);
-      }
-    };
-    fetchLogo();
-  }, [selectedCompanyId]);
-
-  useEffect(() => {
-    if (highlightedIndex < 0 || !dropdownRef.current) return;
-    const container = dropdownRef.current;
-    const items = container.querySelectorAll("[data-company-item]");
-    const item = items[highlightedIndex] as HTMLElement | undefined;
-    if (item) {
-      item.scrollIntoView({ block: "nearest" });
-    }
-  }, [highlightedIndex]);
-
-  useEffect(() => {
-    if (showCompanyDropdown && dropdownRef.current) {
-      dropdownRef.current.focus();
-    }
-  }, [showCompanyDropdown]);
-
-  const loadCredentials = useCallback(async (empresaId: number) => {
-    setLoadingCreds(true);
+  const loadDirectory = useCallback(async (isInitial = false) => {
+    if (isInitial) setLoading(true);
+    else setRefreshing(true);
     setError(null);
-    const { data, error } = await getClienteCredentials(empresaId);
-    if (error) {
-      setError(error);
+
+    const res = await getCredentialsDirectoryAction();
+    if (res.error || !res.data) {
+      setError(res.error || "No se pudo cargar el directorio de credenciales.");
     } else {
-      setCredentials(data || []);
+      setCredentials(res.data.credentials);
+      setCompanies(res.data.companies);
+      setCities(res.data.cities);
+      setSedes(res.data.sedes);
     }
-    setLoadingCreds(false);
+
+    setLoading(false);
+    setRefreshing(false);
   }, []);
 
-  const handleSelectCompany = (companyId: number) => {
-    setSelectedCompanyId(companyId);
-    setShowCompanyDropdown(false);
-    setCompanySearch("");
-    setHighlightedIndex(-1);
-    setSuccess(null);
-    setSavedPassword("");
-    loadCredentials(companyId);
+  useEffect(() => {
+    loadDirectory(true);
+  }, [loadDirectory]);
+
+  // Companies that currently have credentials (for quick dropdown filtering)
+  const companiesWithCreds = useMemo(() => {
+    const map = new Map<number, { id: number; razon_social: string; rif: string }>();
+    for (const c of credentials) {
+      if (!map.has(c.empresa_id)) {
+        map.set(c.empresa_id, {
+          id: c.empresa_id,
+          razon_social: c.empresa_nombre,
+          rif: c.empresa_rif,
+        });
+      }
+    }
+    return Array.from(map.values()).sort((a, b) =>
+      a.razon_social.localeCompare(b.razon_social, "es"),
+    );
+  }, [credentials]);
+
+  // Distinct sede & city options present on existing credentials
+  const scopeOptions = useMemo(() => {
+    const sedeOpts = new Map<number, string>();
+    const cityOpts = new Map<number, string>();
+    for (const c of credentials) {
+      if (companyFilter !== "all" && c.empresa_id !== companyFilter) continue;
+      for (const s of c.sedes) {
+        sedeOpts.set(s.id, s.nombre_sede);
+      }
+      if (c.id_ciudad && c.ciudad_nombre) {
+        cityOpts.set(c.id_ciudad, c.ciudad_nombre);
+      }
+    }
+    return {
+      sedes: Array.from(sedeOpts.entries())
+        .map(([id, label]) => ({ id, label }))
+        .sort((a, b) => a.label.localeCompare(b.label, "es")),
+      cities: Array.from(cityOpts.entries())
+        .map(([id, label]) => ({ id, label }))
+        .sort((a, b) => a.label.localeCompare(b.label, "es")),
+    };
+  }, [credentials, companyFilter]);
+
+  const filteredCredentials = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return credentials.filter((c) => {
+      if (statusFilter === "activos" && !c.is_active) return false;
+      if (statusFilter === "inactivos" && c.is_active) return false;
+
+      if (companyFilter !== "all" && c.empresa_id !== companyFilter) {
+        return false;
+      }
+
+      if (scopeFilter === "full") {
+        if ((c.id_sede && c.id_sede.length > 0) || c.id_ciudad) return false;
+      } else if (scopeFilter.startsWith("sede:")) {
+        const sid = Number(scopeFilter.slice(5));
+        if (!c.id_sede?.includes(sid)) return false;
+      } else if (scopeFilter.startsWith("city:")) {
+        const cid = Number(scopeFilter.slice(5));
+        if (c.id_ciudad !== cid) return false;
+      }
+
+      if (q) {
+        const haystack = [
+          c.username,
+          c.display_name || "",
+          c.empresa_nombre,
+          c.empresa_rif,
+          c.ciudad_nombre || "",
+          ...c.sedes.map((s) => s.nombre_sede),
+        ]
+          .join(" ")
+          .toLowerCase();
+        if (!haystack.includes(q)) return false;
+      }
+
+      return true;
+    });
+  }, [credentials, searchQuery, companyFilter, scopeFilter, statusFilter]);
+
+  const stats = useMemo(() => {
+    let active = 0;
+    let inactive = 0;
+    let recoverable = 0;
+    const empSet = new Set<number>();
+    for (const c of credentials) {
+      empSet.add(c.empresa_id);
+      if (c.is_active) active++;
+      else inactive++;
+      if (c.has_saved_password) recoverable++;
+    }
+    return {
+      total: credentials.length,
+      empresas: empSet.size,
+      active,
+      inactive,
+      recoverable,
+    };
+  }, [credentials]);
+
+  const hasFilters =
+    Boolean(searchQuery.trim()) ||
+    companyFilter !== "all" ||
+    scopeFilter !== "all" ||
+    statusFilter !== "todos";
+
+  const resetFilters = () => {
+    setSearchQuery("");
+    setCompanyFilter("all");
+    setScopeFilter("all");
+    setStatusFilter("todos");
   };
 
-  const handleCreateCredential = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!selectedCompanyId) return;
-    if (!newUsername || !newPassword) {
-      setError("Usuario y contraseña son requeridos");
+  const markCopied = (key: string) => {
+    setCopiedKey(key);
+    setTimeout(() => {
+      setCopiedKey((prev) => (prev === key ? null : prev));
+    }, 2000);
+  };
+
+  const handleToggleRevealPassword = async (cred: ClienteCredentialDirectoryRow) => {
+    if (revealedPasswords[cred.id] !== undefined) {
+      setRevealedPasswords((prev) => {
+        const next = { ...prev };
+        delete next[cred.id];
+        return next;
+      });
       return;
     }
 
-    setSaving(true);
+    setRevealingId(cred.id);
     setError(null);
-    setSuccess(null);
+    const res = await revealClientePasswordAction(cred.id);
+    setRevealingId(null);
 
-    const result = await createClienteCredentials(
-      selectedCompanyId,
-      newUsername,
-      newPassword,
-      newDisplayName || undefined,
-      newCityId || undefined,
-      newSedeIds.length > 0 ? newSedeIds : undefined,
-    );
-
-    if (result.error) {
-      setError(result.error);
-    } else {
-      setSavedUsername(newUsername);
-      setSavedPassword(newPassword);
-      setSuccess("Credencial creada exitosamente");
-      setNewUsername("");
-      setNewPassword("");
-      setNewDisplayName("");
-      setNewSedeIds([]);
-      setNewCityId(null);
-      setCopied(false);
-      loadCredentials(selectedCompanyId);
+    if (res.error) {
+      setError(res.error);
+    } else if (res.password !== undefined) {
+      setRevealedPasswords((prev) => ({ ...prev, [cred.id]: res.password! }));
+    } else if (res.unavailable) {
+      setError(
+        `La contraseña de "${cred.username}" aún no está en bóveda (se guardará al editarla o cuando el cliente inicie sesión).`,
+      );
     }
-    setSaving(false);
   };
 
-  const handleToggleActive = async (cred: ClienteCredential) => {
-    const result = await updateClienteCredentials(cred.id, {
+  const handleCopyPassword = async (cred: ClienteCredentialDirectoryRow) => {
+    let pwd = revealedPasswords[cred.id];
+    if (pwd === undefined) {
+      setRevealingId(cred.id);
+      const res = await revealClientePasswordAction(cred.id);
+      setRevealingId(null);
+      if (res.error || !res.password) {
+        setError(
+          res.error ||
+            `La contraseña de "${cred.username}" no está guardada aún. Edita la cuenta para establecer una.`,
+        );
+        return;
+      }
+      pwd = res.password;
+      setRevealedPasswords((prev) => ({ ...prev, [cred.id]: pwd! }));
+    }
+    await navigator.clipboard.writeText(pwd);
+    markCopied(`pwd-${cred.id}`);
+  };
+
+  const handleCopyAccessBundle = async (cred: ClienteCredentialDirectoryRow) => {
+    let pwd = revealedPasswords[cred.id];
+    if (pwd === undefined && cred.has_saved_password) {
+      setRevealingId(cred.id);
+      const res = await revealClientePasswordAction(cred.id);
+      setRevealingId(null);
+      if (res.password) {
+        pwd = res.password;
+        setRevealedPasswords((prev) => ({ ...prev, [cred.id]: pwd! }));
+      }
+    }
+
+    const portalUrl = cred.qr_token
+      ? `${capacitacionBaseUrl}/portal/cliente/acceso/${cred.qr_token}`
+      : `${capacitacionBaseUrl}/portal/cliente/login`;
+
+    const lines = [
+      `Portal de Clientes — ${cred.empresa_nombre}`,
+      `Usuario: ${cred.username}`,
+      ...(pwd ? [`Contraseña: ${pwd}`] : []),
+      `Acceso directo: ${portalUrl}`,
+    ];
+    await navigator.clipboard.writeText(lines.join("\n"));
+    markCopied(`bundle-${cred.id}`);
+  };
+
+  const handleToggleActive = async (cred: ClienteCredentialDirectoryRow) => {
+    setTogglingId(cred.id);
+    setError(null);
+    const res = await updateClienteCredentials(cred.id, {
       is_active: !cred.is_active,
     });
-    if (result.error) {
-      setError(result.error);
-    } else if (selectedCompanyId) {
-      setSuccess(null);
-      setSavedPassword("");
-      loadCredentials(selectedCompanyId);
-    }
-  };
-
-  const handleEdit = (cred: ClienteCredential) => {
-    setEditingCredId(cred.id);
-    setEditUsername(cred.username);
-    setEditPassword("");
-    setEditDisplayName(cred.display_name || "");
-    setEditSedeIds(cred.id_sede || []);
-    setEditCityId(cred.id_ciudad ?? null);
-    setError(null);
-    setSuccess(null);
-    setSavedPassword("");
-  };
-
-  const handleCancelEdit = () => {
-    setEditingCredId(null);
-    setEditUsername("");
-    setEditPassword("");
-    setEditDisplayName("");
-    setEditSedeIds([]);
-    setEditCityId(null);
-  };
-
-  const handleSaveEdit = async (credId: number) => {
-    if (!editUsername) {
-      setError("El nombre de usuario es requerido");
-      return;
-    }
-
-    setSavingEdit(true);
-    setError(null);
-    setSuccess(null);
-
-    const updates: Parameters<typeof updateClienteCredentials>[1] = {
-      username: editUsername,
-      display_name: editDisplayName || undefined,
-      sedeIds: editSedeIds.length > 0 ? editSedeIds : null,
-      cityId: editCityId || null,
-    };
-
-    if (editPassword) {
-      updates.password = editPassword;
-    }
-
-    const result = await updateClienteCredentials(credId, updates);
-
-    if (result.error) {
-      setError(result.error);
+    setTogglingId(null);
+    if (res.error) {
+      setError(res.error);
     } else {
-      setSuccess("Credencial actualizada exitosamente");
-      if (editPassword) {
-        setSavedUsername(editUsername);
-        setSavedPassword(editPassword);
-        setCopied(false);
-      } else {
-        setSavedPassword("");
+      setCredentials((prev) =>
+        prev.map((item) =>
+          item.id === cred.id ? { ...item, is_active: !cred.is_active } : item,
+        ),
+      );
+      if (qrCredential?.id === cred.id) {
+        setQrCredential((prev) =>
+          prev ? { ...prev, is_active: !cred.is_active } : null,
+        );
       }
-      handleCancelEdit();
-      if (selectedCompanyId) {
-        loadCredentials(selectedCompanyId);
-      }
-    }
-    setSavingEdit(false);
-  };
-
-  const handleDelete = async (credId: number) => {
-    if (!confirm("¿Eliminar esta credencial permanentemente?")) return;
-
-    const result = await deleteClienteCredentials(credId);
-    if (result.error) {
-      setError(result.error);
-    } else if (selectedCompanyId) {
-      setSuccess(null);
-      setSavedPassword("");
-      loadCredentials(selectedCompanyId);
     }
   };
 
-  const selectedCompany = companies.find((c) => c.id === selectedCompanyId);
-  const filteredCompanies = companySearch
-    ? companies.filter((c) =>
-        c.razon_social.toLowerCase().includes(companySearch.toLowerCase()),
-      )
-    : companies;
+  const handleDelete = async (cred: ClienteCredentialDirectoryRow) => {
+    const confirmed = window.confirm(
+      `¿Eliminar permanentemente la credencial "${cred.username}" (${cred.empresa_nombre})?\n\nEl cliente perderá acceso inmediato y sus QRs dejarán de funcionar.`,
+    );
+    if (!confirmed) return;
+
+    setError(null);
+    const res = await deleteClienteCredentials(cred.id);
+    if (res.error) {
+      setError(res.error);
+    } else {
+      setCredentials((prev) => prev.filter((item) => item.id !== cred.id));
+    }
+  };
 
   return (
-    <div className="p-8 w-full max-w-4xl mx-auto">
-      <div className="mb-6">
-        <div className="flex items-center gap-2 mb-1">
-          <KeyRound className="w-5 h-5 text-blue-600" />
-          <h1 className="text-2xl font-bold text-gray-900">
-            Credenciales del Portal de Clientes
-          </h1>
-        </div>
-        <p className="text-sm text-gray-500">
-          Gestiona las credenciales de acceso al portal para empresas cliente
-        </p>
-      </div>
-
-      {loadingCompanies ? (
-        <div className="flex flex-col items-center py-8">
-          <Loader2 className="w-8 h-8 text-blue-600 animate-spin" />
-          <p className="text-sm text-gray-500 mt-2">Cargando empresas...</p>
-        </div>
-      ) : (
-        <div className="space-y-6">
-          {/* Company Selector */}
-          <div className="space-y-2">
-            <Label>Empresa Cliente</Label>
-            <div className="relative">
-              <div
-                onClick={() => setShowCompanyDropdown(!showCompanyDropdown)}
-                className="w-full px-3 py-2 border border-gray-300 rounded-md cursor-pointer flex items-center justify-between transition-colors hover:border-gray-400 bg-white"
-              >
-                <span
-                  className={`truncate ${!selectedCompany ? "text-gray-400" : "text-gray-900"}`}
-                >
-                  {selectedCompany
-                    ? `${selectedCompany.razon_social} (${selectedCompany.rif})`
-                    : "Seleccionar empresa..."}
-                </span>
-                <Building2 className="w-4 h-4 text-gray-400" />
-              </div>
-
-              {showCompanyDropdown && (
-                <div
-                  ref={dropdownRef}
-                  tabIndex={0}
-                  onKeyDown={(e) => {
-                    if (e.key === "ArrowDown") {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev < filteredCompanies.length - 1 ? prev + 1 : 0,
-                      );
-                    } else if (e.key === "ArrowUp") {
-                      e.preventDefault();
-                      setHighlightedIndex((prev) =>
-                        prev > 0 ? prev - 1 : filteredCompanies.length - 1,
-                      );
-                    } else if (e.key === "Enter" && highlightedIndex >= 0) {
-                      e.preventDefault();
-                      handleSelectCompany(filteredCompanies[highlightedIndex].id);
-                    } else if (e.key === "Escape") {
-                      setShowCompanyDropdown(false);
-                    }
-                  }}
-                  className="mt-1 w-full bg-white border border-gray-200 rounded-md shadow-md max-h-80 overflow-y-auto focus:outline-none"
-                >
-                  <div className="p-2 border-b border-gray-100 bg-white">
-                    <div className="relative">
-                      <Search className="absolute left-2 top-2.5 w-4 h-4 text-gray-400" />
-                      <input
-                        ref={searchInputRef}
-                        type="text"
-                        value={companySearch}
-                        onChange={(e) => {
-                          setCompanySearch(e.target.value);
-                          setHighlightedIndex(-1);
-                        }}
-                        placeholder="Buscar empresa..."
-                        className="w-full pl-8 pr-3 py-2 text-sm border border-gray-200 rounded-md focus:outline-none focus:border-blue-500"
-                      />
-                    </div>
-                  </div>
-                  {filteredCompanies.length === 0 ? (
-                    <p className="p-3 text-sm text-gray-500 text-center">
-                      No se encontraron empresas
-                    </p>
-                  ) : (
-                    filteredCompanies.map((company, index) => (
-                      <div
-                        key={company.id}
-                        data-company-item
-                        onClick={() => handleSelectCompany(company.id)}
-                        className={`px-3 py-2.5 cursor-pointer text-sm border-b border-gray-50 last:border-0 transition-colors ${
-                          index === highlightedIndex
-                            ? "bg-blue-100 ring-1 ring-inset ring-blue-300"
-                            : "hover:bg-gray-50"
-                        }`}
-                      >
-                        <p className="font-medium text-gray-900">
-                          {company.razon_social}
-                        </p>
-                        <p className="text-xs text-gray-500">{company.rif}</p>
-                      </div>
-                    ))
-                  )}
-                </div>
-              )}
+    <div className="mx-auto w-full max-w-7xl space-y-6 px-4 py-6 sm:px-6 lg:px-8">
+      {/* Header */}
+      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="flex items-center gap-2.5">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-cyan-700 text-white shadow-xs">
+              <KeyRound className="h-5 w-5" />
+            </div>
+            <div>
+              <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+                Credenciales de Clientes
+              </h1>
+              <p className="text-sm text-slate-500">
+                Directorio aislado del Portal de Clientes · gestión, bóveda de
+                contraseñas y QR para obsequios.
+              </p>
             </div>
           </div>
+        </div>
 
-          {selectedCompanyId && (
-            <>
-              {/* Company Logo Section */}
-              <div className="flex items-center gap-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-                {logoUrl ? (
-                  <img
-                    src={logoUrl}
-                    alt="Logo de la empresa"
-                    className="w-12 h-12 rounded-lg object-contain ring-1 ring-gray-200 bg-white p-1 shadow-sm"
-                  />
-                ) : (
-                  <div className="w-12 h-12 rounded-lg bg-white ring-1 ring-gray-200 flex items-center justify-center shadow-sm">
-                    <Building2 className="w-6 h-6 text-gray-400" />
-                  </div>
-                )}
-                <div className="flex-1">
-                  <p className="text-sm font-medium text-gray-700">Logo de la empresa</p>
-                  <p className="text-xs text-gray-400">Se mostrará en el portal del cliente al iniciar sesión</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    ref={fileInputRef}
-                    type="file"
-                    accept="image/*"
-                    className="hidden"
-                    onChange={async (e) => {
-                      const file = e.target.files?.[0];
-                      if (!file || !selectedCompanyId) return;
-                      setIsUploadingLogo(true);
-                      setError(null);
-                      try {
-                        const compressed = await compressImage(file, 200, 0.8);
-                        const result = await uploadEmpresaLogoAction(selectedCompanyId, compressed);
-                        if (result.error) {
-                          setError(result.error);
-                        } else if (result.logoUrl) {
-                          setLogoUrl(result.logoUrl);
-                          setSuccess("Logo actualizado exitosamente");
-                        }
-                      } catch {
-                        setError("Error al procesar la imagen");
-                      } finally {
-                        setIsUploadingLogo(false);
-                        if (fileInputRef.current) fileInputRef.current.value = "";
-                      }
-                    }}
-                  />
-                  <button
-                    type="button"
-                    onClick={() => fileInputRef.current?.click()}
-                    disabled={isUploadingLogo}
-                    className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-blue-600 border border-blue-200 rounded-md hover:bg-blue-50 transition-colors disabled:opacity-50"
-                  >
-                    {isUploadingLogo ? (
-                      <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                    ) : logoUrl ? (
-                      <Upload className="w-3.5 h-3.5" />
-                    ) : (
-                      <ImagePlus className="w-3.5 h-3.5" />
-                    )}
-                    {logoUrl ? "Cambiar" : "Subir logo"}
-                  </button>
-                  {logoUrl && (
-                    <button
-                      type="button"
-                      onClick={async () => {
-                        if (!selectedCompanyId) return;
-                        setIsRemovingLogo(true);
-                        setError(null);
-                        try {
-                          const result = await removeEmpresaLogoAction(selectedCompanyId);
-                          if (result.error) {
-                            setError(result.error);
-                          } else {
-                            setLogoUrl(null);
-                            setSuccess("Logo eliminado");
-                          }
-                        } catch {
-                          setError("Error al eliminar el logo");
-                        } finally {
-                          setIsRemovingLogo(false);
-                        }
-                      }}
-                      disabled={isRemovingLogo}
-                      className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium text-red-600 border border-red-200 rounded-md hover:bg-red-50 transition-colors disabled:opacity-50"
-                    >
-                      {isRemovingLogo ? (
-                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
-                      ) : (
-                        <Trash2 className="w-3.5 h-3.5" />
-                      )}
-                      Eliminar
-                    </button>
-                  )}
-                </div>
-              </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => loadDirectory(false)}
+            disabled={refreshing}
+            className="gap-1.5"
+          >
+            <RefreshCw
+              className={`h-3.5 w-3.5 ${refreshing ? "animate-spin" : ""}`}
+            />
+            Actualizar
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            onClick={() => {
+              setLogoModalEmpresaId(
+                companyFilter !== "all" ? companyFilter : null,
+              );
+              setLogoModalOpen(true);
+            }}
+            className="gap-1.5"
+          >
+            <ImagePlus className="h-3.5 w-3.5 text-cyan-700" />
+            Logos de Empresas
+          </Button>
+          <Button
+            type="button"
+            size="sm"
+            onClick={() => {
+              setEditingCredential(null);
+              setFormOpen(true);
+            }}
+            className="gap-1.5 bg-cyan-700 text-white hover:bg-cyan-800"
+          >
+            <Plus className="h-4 w-4" />
+            Nueva Credencial
+          </Button>
+        </div>
+      </div>
 
-              {/* Credentials List */}
-              {loadingCreds ? (
-                <div className="flex flex-col items-center py-6">
-                  <Loader2 className="w-6 h-6 text-blue-600 animate-spin" />
-                  <p className="text-sm text-gray-500 mt-2">
-                    Cargando credenciales...
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-3">
-                  <h4 className="text-sm font-semibold text-gray-700">
-                    Credenciales Existentes ({credentials.length})
-                  </h4>
-                  {credentials.length === 0 ? (
-                    <p className="text-sm text-gray-500 py-3 text-center bg-gray-50 rounded-lg">
-                      No hay credenciales creadas para esta empresa.
-                    </p>
-                  ) : (
-                    <div className="space-y-2">
-                      {credentials.map((cred) =>
-                        editingCredId === cred.id ? (
-                          <div
-                            key={cred.id}
-                            className="p-3 border border-blue-200 rounded-lg bg-blue-50/30 space-y-3"
-                          >
-                            <div className="flex items-center justify-between">
-                              <span className="text-sm font-semibold text-gray-700">Editar Credencial</span>
-                              <button
-                                onClick={handleCancelEdit}
-                                className="p-1.5 rounded-md hover:bg-gray-200 transition-colors"
-                                title="Cancelar"
-                              >
-                                <Trash2 className="w-4 h-4 text-gray-500" />
-                              </button>
-                            </div>
-                            <div className="grid grid-cols-1 gap-3">
-                              <div className="space-y-1">
-                                <Label className="text-xs">Nombre de Usuario</Label>
-                                <Input
-                                  value={editUsername}
-                                  onChange={(e) => setEditUsername(e.target.value)}
-                                  placeholder="Usuario"
-                                  autoComplete="off"
-                                  className="h-9"
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <Label className="text-xs">Nombre para Mostrar (opcional)</Label>
-                                <Input
-                                  value={editDisplayName}
-                                  onChange={(e) => setEditDisplayName(e.target.value)}
-                                  placeholder="ej: Departamento de RRHH"
-                                  autoComplete="off"
-                                  className="h-9"
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <Label className="text-xs">Contraseña (dejar vacío para mantener actual)</Label>
-                                <Input
-                                  type="password"
-                                  value={editPassword}
-                                  onChange={(e) => setEditPassword(e.target.value)}
-                                  placeholder="••••••••"
-                                  autoComplete="new-password"
-                                  className="h-9"
-                                />
-                              </div>
-                              <div className="space-y-1">
-                                <Label className="text-xs">Ciudad</Label>
-                                <select
-                                  value={editCityId ?? ""}
-                                  onChange={(e) => setEditCityId(e.target.value ? Number(e.target.value) : null)}
-                                  className="w-full h-9 px-3 text-sm border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-                                >
-                                  <option value="">Todas las ciudades</option>
-                                  {cities.map((city) => (
-                                    <option key={city.id} value={city.id}>
-                                      {city.nombre_ciudad}
-                                    </option>
-                                  ))}
-                                </select>
-                              </div>
-                              <div className="space-y-1">
-                                <Label className="text-xs">Sedes</Label>
-                                <MultiSelect
-                                  options={sedes.map((sede) => ({ id: sede.id, label: sede.nombre_sede }))}
-                                  selectedIds={editSedeIds}
-                                  onChange={setEditSedeIds}
-                                  placeholder="Todas las sedes (empresa completa)"
-                                  disabled={isLoadingSedes}
-                                  isLoading={isLoadingSedes}
-                                />
-                              </div>
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <Button
-                                type="button"
-                                onClick={() => handleSaveEdit(cred.id)}
-                                disabled={savingEdit}
-                                size="sm"
-                                className="flex-1"
-                              >
-                                {savingEdit ? (
-                                  <>
-                                    <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                    Guardando...
-                                  </>
-                                ) : (
-                                  <>
-                                    <Save className="w-4 h-4 mr-2" />
-                                    Guardar Cambios
-                                  </>
-                                )}
-                              </Button>
-                              <Button
-                                type="button"
-                                onClick={handleCancelEdit}
-                                disabled={savingEdit}
-                                size="sm"
-                                variant="outline"
-                              >
-                                Cancelar
-                              </Button>
-                            </div>
-                          </div>
-                        ) : (
-                          <div
-                            key={cred.id}
-                            className="flex items-center justify-between p-3 border border-gray-200 rounded-lg bg-gray-50/50"
-                          >
-                            <div className="space-y-1">
-                              <div className="flex items-center gap-2">
-                                <span className="font-medium text-sm text-gray-900">
-                                  {cred.username}
-                                </span>
-                                <span
-                                  className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-                                    cred.is_active
-                                      ? "bg-green-100 text-green-700"
-                                      : "bg-gray-200 text-gray-600"
-                                  }`}
-                                >
-                                  {cred.is_active ? "Activo" : "Inactivo"}
-                                </span>
-                              </div>
-                              {cred.display_name && (
-                                <p className="text-xs text-gray-500">
-                                  {cred.display_name}
-                                </p>
-                              )}
-                              {cred.id_sede && cred.id_sede.length > 0 && (
-                                <p className="text-xs text-blue-600 flex items-center gap-1">
-                                  <MapPin className="w-3 h-3" />
-                                  {cred.id_sede.length === 1
-                                    ? (sedes.find((s) => s.id === cred.id_sede![0])?.nombre_sede || `Sede #${cred.id_sede![0]}`)
-                                    : `${cred.id_sede.length} sedes seleccionadas`
-                                  }
-                                </p>
-                              )}
-                              {!cred.id_sede && cred.id_ciudad && (
-                                <p className="text-xs text-blue-600 flex items-center gap-1">
-                                  <MapPin className="w-3 h-3" />
-                                  {cities.find((c) => c.id === cred.id_ciudad)?.nombre_ciudad || `Ciudad #${cred.id_ciudad}`}
-                                </p>
-                              )}
-                              {!cred.id_sede && !cred.id_ciudad && (
-                                <p className="text-xs text-gray-400 flex items-center gap-1">
-                                  <MapPin className="w-3 h-3" />
-                                  Todas las sedes
-                                </p>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2">
-                              <button
-                                onClick={() => handleEdit(cred)}
-                                className="p-1.5 rounded-md hover:bg-blue-100 transition-colors"
-                                title="Editar"
-                              >
-                                <Pencil className="w-4 h-4 text-blue-500" />
-                              </button>
-                              <button
-                                onClick={() => handleToggleActive(cred)}
-                                className="p-1.5 rounded-md hover:bg-gray-200 transition-colors"
-                                title={
-                                  cred.is_active
-                                    ? "Desactivar"
-                                    : "Activar"
-                                }
-                              >
-                                <Power
-                                  className={`w-4 h-4 ${cred.is_active ? "text-green-600" : "text-gray-400"}`}
-                                />
-                              </button>
-                              <button
-                                onClick={() => handleDelete(cred.id)}
-                                className="p-1.5 rounded-md hover:bg-red-100 transition-colors"
-                                title="Eliminar"
-                              >
-                                <Trash2 className="w-4 h-4 text-red-500" />
-                              </button>
-                            </div>
-                          </div>
-                        ),
-                      )}
-                    </div>
-                  )}
-                </div>
-              )}
+      {/* KPI Strip */}
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Total Cuentas</p>
+          <p className="mt-1 text-2xl font-bold text-slate-900">{stats.total}</p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            En {stats.empresas} empresas cliente
+          </p>
+        </div>
+        <div className="rounded-xl border border-emerald-200/70 bg-emerald-50/40 p-4 shadow-xs">
+          <p className="text-xs font-medium text-emerald-700">Activas</p>
+          <p className="mt-1 text-2xl font-bold text-emerald-900">
+            {stats.active}
+          </p>
+          <p className="mt-0.5 text-[11px] text-emerald-600/80">
+            Con acceso habilitado
+          </p>
+        </div>
+        <div className="rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+          <p className="text-xs font-medium text-slate-500">Inactivas</p>
+          <p className="mt-1 text-2xl font-bold text-slate-700">
+            {stats.inactive}
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-400">
+            Suspendidas temporalmente
+          </p>
+        </div>
+        <div className="rounded-xl border border-cyan-200/80 bg-cyan-50/40 p-4 shadow-xs">
+          <div className="flex items-center gap-1.5 text-xs font-medium text-cyan-800">
+            <ShieldCheck className="h-3.5 w-3.5" />
+            Clave en Bóveda
+          </div>
+          <p className="mt-1 text-2xl font-bold text-cyan-950">
+            {stats.recoverable}
+            <span className="text-sm font-medium text-cyan-700">
+              {" "}
+              / {stats.total}
+            </span>
+          </p>
+          <p className="mt-0.5 text-[11px] text-cyan-700/80">
+            Las legadas se capturan al entrar o editar
+          </p>
+        </div>
+      </div>
 
-              {/* Create New Credential Form */}
-              <form
-                onSubmit={handleCreateCredential}
-                className="space-y-4 p-4 border border-gray-200 rounded-lg bg-gray-50/30"
-              >
-                <h4 className="text-sm font-semibold text-gray-700 flex items-center gap-2">
-                  <Plus className="w-4 h-4" />
-                  Nueva Credencial
-                </h4>
-
-                <div className="grid grid-cols-1 gap-3">
-                  <div className="space-y-1">
-                    <Label htmlFor="new-username" className="text-xs">
-                      Nombre de Usuario
-                    </Label>
-                    <Input
-                      id="new-username"
-                      value={newUsername}
-                      onChange={(e) => setNewUsername(e.target.value)}
-                      placeholder="ej: coca.cola.maracaibo"
-                      autoComplete="off"
-                      className="h-9"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="new-display-name" className="text-xs">
-                      Nombre para Mostrar (opcional)
-                    </Label>
-                    <Input
-                      id="new-display-name"
-                      value={newDisplayName}
-                      onChange={(e) => setNewDisplayName(e.target.value)}
-                      placeholder="ej: Departamento de RRHH"
-                      autoComplete="off"
-                      className="h-9"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="new-password" className="text-xs">
-                      Contraseña
-                    </Label>
-                    <Input
-                      id="new-password"
-                      type="password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="••••••••"
-                      autoComplete="new-password"
-                      className="h-9"
-                    />
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="new-city" className="text-xs">
-                      Ciudad (opcional)
-                    </Label>
-                    <select
-                      id="new-city"
-                      value={newCityId ?? ""}
-                      onChange={(e) => setNewCityId(e.target.value ? Number(e.target.value) : null)}
-                      className="w-full h-9 px-3 text-sm border border-gray-300 rounded-md focus:outline-none focus:border-blue-500 focus:ring-1 focus:ring-blue-500 bg-white"
-                    >
-                      <option value="">Todas las ciudades</option>
-                      {cities.map((city) => (
-                        <option key={city.id} value={city.id}>
-                          {city.nombre_ciudad}
-                        </option>
-                      ))}
-                    </select>
-                    <p className="text-xs text-gray-400">
-                      Si seleccionas una ciudad, esta credencial solo verá certificados de esa ciudad. Se usa cuando la empresa no tiene sedes registradas.
-                    </p>
-                  </div>
-
-                  <div className="space-y-1">
-                    <Label htmlFor="new-sede" className="text-xs">
-                      Sedes (opcional)
-                    </Label>
-                    <MultiSelect
-                      options={sedes.map((sede) => ({ id: sede.id, label: sede.nombre_sede }))}
-                      selectedIds={newSedeIds}
-                      onChange={setNewSedeIds}
-                      placeholder="Todas las sedes (empresa completa)"
-                      disabled={!selectedCompanyId || isLoadingSedes}
-                      isLoading={isLoadingSedes}
-                    />
-                    <p className="text-xs text-gray-400">
-                      Si seleccionas sedes, esta credencial solo verá certificados de esas sedes (incluye distinción Planta/Distribuidora). Deja vacío para ver todas las sedes.
-                    </p>
-                    {selectedCompanyId && !isLoadingSedes && sedes.length === 0 && (
-                      <p className="text-xs text-gray-400">Esta empresa no tiene sedes registradas</p>
-                    )}
-                  </div>
-                </div>
-
-                {error && (
-                  <div className="p-3 bg-red-50 border border-red-100 rounded-md flex items-start gap-2 text-red-700 text-sm">
-                    <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-                    <span>{error}</span>
-                  </div>
-                )}
-
-                {success && (
-                  <div className="space-y-3">
-                    <div className="p-3 bg-green-50 border border-green-100 rounded-md flex items-start gap-2 text-green-700 text-sm">
-                      <CheckCircle2 className="w-4 h-4 mt-0.5 shrink-0" />
-                      <span>{success}</span>
-                    </div>
-                    {savedPassword && (
-                      <button
-                        type="button"
-                        onClick={async () => {
-                          const text = `Usuario: ${savedUsername}\nContraseña: ${savedPassword}\nURL: https://capacitacion.shadevenezuela.com.ve/portal/cliente/login`;
-                          await navigator.clipboard.writeText(text);
-                          setCopied(true);
-                          setTimeout(() => setCopied(false), 2000);
-                        }}
-                        className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-green-600 text-white text-sm font-medium rounded-md hover:bg-green-700 transition-colors"
-                      >
-                        {copied ? (
-                          <>
-                            <Check className="w-4 h-4" />
-                            ¡Copiado!
-                          </>
-                        ) : (
-                          <>
-                            <Copy className="w-4 h-4" />
-                            Copiar credenciales
-                          </>
-                        )}
-                      </button>
-                    )}
-                  </div>
-                )}
-
-                <Button
-                  type="submit"
-                  disabled={saving}
-                  className="w-full"
-                  size="sm"
-                >
-                  {saving ? (
-                    <>
-                      <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                      Creando...
-                    </>
-                  ) : (
-                    <>
-                      <Plus className="w-4 h-4 mr-2" />
-                      Crear Credencial
-                    </>
-                  )}
-                </Button>
-              </form>
-            </>
-          )}
+      {/* Alerts */}
+      {error && (
+        <div className="flex items-start justify-between gap-3 rounded-xl border border-red-200 bg-red-50 p-3.5 text-sm text-red-800">
+          <div className="flex items-start gap-2">
+            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
+            <span>{error}</span>
+          </div>
+          <button
+            type="button"
+            onClick={() => setError(null)}
+            className="text-xs font-medium text-red-700 hover:underline"
+          >
+            Cerrar
+          </button>
         </div>
       )}
+
+      {bannerSuccess && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-sm text-emerald-800">
+          <div className="flex items-center gap-2">
+            <CheckCircle2 className="h-4 w-4 shrink-0" />
+            <span>{bannerSuccess.message}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            {bannerSuccess.copyBlock && (
+              <Button
+                type="button"
+                size="sm"
+                onClick={async () => {
+                  await navigator.clipboard.writeText(bannerSuccess.copyBlock!);
+                  markCopied("banner");
+                }}
+                className="h-7 gap-1 bg-emerald-600 px-2.5 text-xs text-white hover:bg-emerald-700"
+              >
+                {copiedKey === "banner" ? (
+                  <>
+                    <Check className="h-3.5 w-3.5" />
+                    Copiado
+                  </>
+                ) : (
+                  <>
+                    <Copy className="h-3.5 w-3.5" />
+                    Copiar credenciales
+                  </>
+                )}
+              </Button>
+            )}
+            <button
+              type="button"
+              onClick={() => setBannerSuccess(null)}
+              className="text-xs font-medium text-emerald-700 hover:underline"
+            >
+              Cerrar
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Filter Bar */}
+      <div className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-xs">
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-12">
+          {/* Search input */}
+          <div className="relative md:col-span-5">
+            <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
+            <Input
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Buscar por usuario, área, empresa, RIF o sede..."
+              className="h-9 pl-9 text-sm"
+            />
+          </div>
+
+          {/* Company filter */}
+          <div className="md:col-span-4">
+            <select
+              value={companyFilter}
+              onChange={(e) => {
+                const next =
+                  e.target.value === "all" ? "all" : Number(e.target.value);
+                setCompanyFilter(next);
+                setScopeFilter("all");
+              }}
+              className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-100"
+            >
+              <option value="all">
+                Todas las empresas ({companiesWithCreds.length})
+              </option>
+              {companiesWithCreds.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.razon_social} ({c.rif})
+                </option>
+              ))}
+            </select>
+          </div>
+
+          {/* Sede / City filter */}
+          <div className="md:col-span-3">
+            <select
+              value={scopeFilter}
+              onChange={(e) => setScopeFilter(e.target.value)}
+              className="h-9 w-full rounded-md border border-slate-300 bg-white px-3 text-sm text-slate-800 focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-100"
+            >
+              <option value="all">Todas las sedes / ciudades</option>
+              <option value="full">Empresa completa (sin restricción)</option>
+              {scopeOptions.sedes.length > 0 && (
+                <optgroup label="Por Sede">
+                  {scopeOptions.sedes.map((s) => (
+                    <option key={`sede-${s.id}`} value={`sede:${s.id}`}>
+                      Sede: {s.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+              {scopeOptions.cities.length > 0 && (
+                <optgroup label="Por Ciudad">
+                  {scopeOptions.cities.map((c) => (
+                    <option key={`city-${c.id}`} value={`city:${c.id}`}>
+                      Ciudad: {c.label}
+                    </option>
+                  ))}
+                </optgroup>
+              )}
+            </select>
+          </div>
+        </div>
+
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 pt-3">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {(
+              [
+                { id: "todos", label: `Todos (${stats.total})` },
+                { id: "activos", label: `Activos (${stats.active})` },
+                { id: "inactivos", label: `Inactivos (${stats.inactive})` },
+              ] as const
+            ).map((pill) => (
+              <button
+                key={pill.id}
+                type="button"
+                onClick={() => setStatusFilter(pill.id)}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  statusFilter === pill.id
+                    ? "border-cyan-300 bg-cyan-50 text-cyan-800"
+                    : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"
+                }`}
+              >
+                {pill.label}
+              </button>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3 text-xs text-slate-500">
+            <span>
+              Mostrando{" "}
+              <strong className="text-slate-800">
+                {filteredCredentials.length}
+              </strong>{" "}
+              de {credentials.length} credenciales
+            </span>
+            {hasFilters && (
+              <button
+                type="button"
+                onClick={resetFilters}
+                className="inline-flex items-center gap-1 font-medium text-cyan-700 hover:text-cyan-900"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                Limpiar filtros
+              </button>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* Directory Table */}
+      <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xs">
+        {loading ? (
+          <div className="flex flex-col items-center justify-center py-20">
+            <Loader2 className="h-8 w-8 animate-spin text-cyan-700" />
+            <p className="mt-2 text-sm text-slate-500">
+              Cargando directorio de credenciales...
+            </p>
+          </div>
+        ) : filteredCredentials.length === 0 ? (
+          <div className="flex flex-col items-center justify-center px-6 py-16 text-center">
+            <KeyRound className="h-10 w-10 text-slate-300" />
+            <p className="mt-3 text-sm font-semibold text-slate-800">
+              {credentials.length === 0
+                ? "Aún no hay credenciales creadas"
+                : "No hay credenciales que coincidan con los filtros"}
+            </p>
+            <p className="mt-1 text-xs text-slate-500">
+              {credentials.length === 0
+                ? "Crea la primera cuenta de cliente con el botón Nueva Credencial."
+                : "Prueba limpiando la búsqueda o cambiando los filtros."}
+            </p>
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-left text-sm">
+              <thead>
+                <tr className="border-b border-slate-200 bg-slate-50/80 text-xs font-semibold uppercase tracking-wide text-slate-500">
+                  <th className="px-4 py-3">Empresa</th>
+                  <th className="px-4 py-3">Usuario / Área</th>
+                  <th className="px-4 py-3">Alcance (Sede / Ciudad)</th>
+                  <th className="px-4 py-3">Contraseña</th>
+                  <th className="px-4 py-3 text-right">Acciones</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-100">
+                {filteredCredentials.map((cred) => {
+                  const revealed = revealedPasswords[cred.id];
+                  const isRevealing = revealingId === cred.id;
+
+                  return (
+                    <tr
+                      key={cred.id}
+                      className={`transition-colors hover:bg-slate-50/70 ${
+                        !cred.is_active ? "bg-slate-50/40 opacity-75" : ""
+                      }`}
+                    >
+                      {/* Empresa */}
+                      <td className="px-4 py-3 align-top">
+                        <div className="flex items-start gap-3">
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setLogoModalEmpresaId(cred.empresa_id);
+                              setLogoModalOpen(true);
+                            }}
+                            title="Gestionar logo de empresa"
+                            className="group relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-lg border border-slate-200 bg-white shadow-2xs hover:border-cyan-400"
+                          >
+                            {cred.empresa_logo_url ? (
+                              <img
+                                src={cred.empresa_logo_url}
+                                alt={cred.empresa_nombre}
+                                className="h-full w-full object-contain p-0.5"
+                              />
+                            ) : (
+                              <Building2 className="h-4 w-4 text-slate-400 group-hover:text-cyan-600" />
+                            )}
+                          </button>
+                          <div className="min-w-0">
+                            <p className="font-semibold text-slate-900">
+                              {cred.empresa_nombre}
+                            </p>
+                            <p className="text-xs text-slate-500">
+                              {cred.empresa_rif}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+
+                      {/* Usuario */}
+                      <td className="px-4 py-3 align-top">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-semibold text-slate-900">
+                            {cred.username}
+                          </span>
+                          <span
+                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${
+                              cred.is_active
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-slate-200 text-slate-600"
+                            }`}
+                          >
+                            {cred.is_active ? "Activo" : "Inactivo"}
+                          </span>
+                        </div>
+                        {cred.display_name && (
+                          <p className="mt-0.5 text-xs text-slate-500">
+                            {cred.display_name}
+                          </p>
+                        )}
+                      </td>
+
+                      {/* Alcance */}
+                      <td className="px-4 py-3 align-top">
+                        {cred.sedes.length > 0 ? (
+                          <div className="flex flex-wrap gap-1">
+                            {cred.sedes.slice(0, 2).map((s) => (
+                              <span
+                                key={s.id}
+                                className="inline-flex items-center gap-1 rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700"
+                              >
+                                <MapPin className="h-3 w-3 shrink-0" />
+                                {s.nombre_sede}
+                              </span>
+                            ))}
+                            {cred.sedes.length > 2 && (
+                              <span
+                                title={cred.sedes
+                                  .map((s) => s.nombre_sede)
+                                  .join(", ")}
+                                className="inline-flex items-center rounded-md border border-blue-200 bg-blue-50 px-2 py-0.5 text-[11px] font-medium text-blue-700"
+                              >
+                                +{cred.sedes.length - 2} más
+                              </span>
+                            )}
+                          </div>
+                        ) : cred.ciudad_nombre ? (
+                          <span className="inline-flex items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[11px] font-medium text-indigo-700">
+                            <MapPin className="h-3 w-3 shrink-0" />
+                            {cred.ciudad_nombre}
+                          </span>
+                        ) : (
+                          <span className="text-xs text-slate-400">
+                            Todas las sedes
+                          </span>
+                        )}
+                      </td>
+
+                      {/* Contraseña */}
+                      <td className="whitespace-nowrap px-4 py-3 align-top">
+                        {cred.has_saved_password ? (
+                          <div className="flex items-center gap-1.5">
+                            <code className="rounded border border-slate-200 bg-slate-50 px-2 py-1 text-xs text-slate-800">
+                              {revealed !== undefined ? revealed : "••••••••••"}
+                            </code>
+                            <button
+                              type="button"
+                              onClick={() => handleToggleRevealPassword(cred)}
+                              disabled={isRevealing}
+                              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900 disabled:opacity-50"
+                              title={
+                                revealed !== undefined
+                                  ? "Ocultar contraseña"
+                                  : "Mostrar contraseña"
+                              }
+                            >
+                              {isRevealing ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : revealed !== undefined ? (
+                                <EyeOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => handleCopyPassword(cred)}
+                              className="rounded-md p-1.5 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
+                              title="Copiar contraseña"
+                            >
+                              {copiedKey === `pwd-${cred.id}` ? (
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                              ) : (
+                                <Copy className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          </div>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingCredential(cred);
+                              setFormOpen(true);
+                            }}
+                            className="inline-flex items-center gap-1 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-[11px] font-medium text-amber-800 hover:bg-amber-100"
+                            title="Aún sin copia en bóveda; se captura automáticamente cuando el cliente inicie sesión o al asignar una contraseña aquí."
+                          >
+                            <Lock className="h-3 w-3" />
+                            Pendiente (definir o esperar login)
+                          </button>
+                        )}
+                      </td>
+
+                      {/* Acciones */}
+                      <td className="whitespace-nowrap px-4 py-3 text-right align-top">
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={() => handleCopyAccessBundle(cred)}
+                            className="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-medium text-slate-700 hover:bg-slate-50"
+                            title="Copiar usuario, contraseña y enlace directo"
+                          >
+                            {copiedKey === `bundle-${cred.id}` ? (
+                              <>
+                                <Check className="h-3.5 w-3.5 text-emerald-600" />
+                                Copiado
+                              </>
+                            ) : (
+                              <>
+                                <Copy className="h-3.5 w-3.5 text-slate-500" />
+                                Acceso
+                              </>
+                            )}
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setQrCredential(cred)}
+                            className="inline-flex items-center gap-1 rounded-md border border-emerald-200 bg-emerald-50 px-2 py-1 text-xs font-medium text-emerald-700 hover:bg-emerald-100"
+                            title="Generar y descargar QR imprimible para obsequios"
+                          >
+                            <QrCode className="h-3.5 w-3.5" />
+                            QR
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingCredential(cred);
+                              setFormOpen(true);
+                            }}
+                            className="rounded-md p-1.5 text-blue-600 hover:bg-blue-50"
+                            title="Editar credencial"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleToggleActive(cred)}
+                            disabled={togglingId === cred.id}
+                            className="rounded-md p-1.5 hover:bg-slate-100 disabled:opacity-50"
+                            title={cred.is_active ? "Desactivar" : "Activar"}
+                          >
+                            <Power
+                              className={`h-4 w-4 ${
+                                cred.is_active
+                                  ? "text-emerald-600"
+                                  : "text-slate-400"
+                              }`}
+                            />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => handleDelete(cred)}
+                            className="rounded-md p-1.5 text-red-500 hover:bg-red-50"
+                            title="Eliminar permanentemente"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
+      {/* Modals */}
+      <GiftQrModal
+        credential={qrCredential}
+        capacitacionBaseUrl={capacitacionBaseUrl}
+        onClose={() => setQrCredential(null)}
+        onTokenRegenerated={(credId, newToken) => {
+          setCredentials((prev) =>
+            prev.map((c) => (c.id === credId ? { ...c, qr_token: newToken } : c)),
+          );
+          setQrCredential((prev) =>
+            prev && prev.id === credId ? { ...prev, qr_token: newToken } : prev,
+          );
+          setBannerSuccess({
+            message: "Enlace QR regenerado correctamente.",
+          });
+        }}
+      />
+
+      <CredentialFormModal
+        open={formOpen}
+        editingCredential={editingCredential}
+        defaultEmpresaId={companyFilter !== "all" ? companyFilter : null}
+        companies={companies}
+        cities={cities}
+        sedes={sedes}
+        onClose={() => setFormOpen(false)}
+        onSaved={({ mode, username, password, empresaNombre }) => {
+          const loginUrl = `${capacitacionBaseUrl}/portal/cliente/login`;
+          const copyBlock = password
+            ? `Portal de Clientes — ${empresaNombre}\nUsuario: ${username}\nContraseña: ${password}\nURL: ${loginUrl}`
+            : undefined;
+          setBannerSuccess({
+            message:
+              mode === "create"
+                ? `Credencial "${username}" creada para ${empresaNombre}.`
+                : `Credencial "${username}" actualizada.`,
+            copyBlock,
+          });
+          setRevealedPasswords({});
+          loadDirectory(false);
+        }}
+      />
+
+      <EmpresaLogoModal
+        open={logoModalOpen}
+        initialEmpresaId={logoModalEmpresaId}
+        companies={companies}
+        onClose={() => setLogoModalOpen(false)}
+        onLogoUpdated={(empId, logoUrl) => {
+          setCompanies((prev) =>
+            prev.map((c) => (c.id === empId ? { ...c, logo_url: logoUrl } : c)),
+          );
+          setCredentials((prev) =>
+            prev.map((c) =>
+              c.empresa_id === empId ? { ...c, empresa_logo_url: logoUrl } : c,
+            ),
+          );
+          setBannerSuccess({
+            message: logoUrl
+              ? "Logo de empresa actualizado."
+              : "Logo de empresa eliminado.",
+          });
+        }}
+      />
     </div>
   );
 }

@@ -8,6 +8,23 @@ export interface ClienteCredential {
   updated_at: string | null;
   id_ciudad?: number | null;
   id_sede?: number[] | null;
+  qr_token?: string | null;
+  has_saved_password?: boolean;
+}
+
+export interface ClienteCredentialDirectoryRow extends ClienteCredential {
+  empresa_nombre: string;
+  empresa_rif: string;
+  empresa_logo_url: string | null;
+  ciudad_nombre: string | null;
+  sedes: { id: number; nombre_sede: string }[];
+}
+
+export interface ClienteCompanyOption {
+  id: number;
+  razon_social: string;
+  rif: string;
+  logo_url: string | null;
 }
 
 export interface EmpresaLogo {
