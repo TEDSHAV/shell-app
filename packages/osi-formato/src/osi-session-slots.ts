@@ -121,13 +121,14 @@ export function resolve_osi_sesiones_documento_count(params: {
   const with_fecha = parse_osi_session_slots(params.sesiones_programadas).filter(
     (row) => String(row.fecha ?? "").trim().length > 0,
   ).length;
-  const ejecucion = Number(params.sesiones_ejecucion ?? 0);
-  const total = Math.max(
-    solped > 0 ? solped : 0,
-    slots,
-    with_fecha,
-    ejecucion > 0 ? ejecucion : 0,
-  );
+  const has_ejecucion =
+    params.sesiones_ejecucion !== null &&
+    params.sesiones_ejecucion !== undefined &&
+    Number.isFinite(Number(params.sesiones_ejecucion));
+  const ejecucion = has_ejecucion ? Number(params.sesiones_ejecucion) : 0;
+  // Si Ingeniería fijó sesiones_ejecucion > 0 (p. ej. redujo 2 → 1), no forzar al valor SOLPED.
+  const base = ejecucion > 0 ? ejecucion : solped > 0 ? solped : 0;
+  const total = Math.max(base, slots, with_fecha);
   return total > 0 ? total : null;
 }
 
