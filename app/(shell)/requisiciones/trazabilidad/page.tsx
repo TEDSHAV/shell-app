@@ -8,10 +8,25 @@ export const metadata = {
   title: "Trazabilidad del dinero | PRISMA",
 };
 
-export default async function TrazabilidadRequisicionesPage() {
+import type { ModoCarpeta } from "@/features/requisiciones/lib/req-trazabilidad";
+
+const MODOS_VALIDOS = new Set<ModoCarpeta>(["trato", "presupuesto", "ecc", "osi", "requisicion"]);
+
+export default async function TrazabilidadRequisicionesPage({
+  searchParams,
+}: {
+  searchParams: Promise<Record<string, string | string[] | undefined>>;
+}) {
   if (!(await puede_ver_trazabilidad())) redirect("/requisiciones");
 
-  const data = await cargar_trazabilidad_requisiciones();
+  const [params, data] = await Promise.all([
+    searchParams,
+    cargar_trazabilidad_requisiciones(),
+  ]);
+  const rawModo = typeof params.modo === "string" ? params.modo.toLowerCase() : "";
+  const initialModo: ModoCarpeta = MODOS_VALIDOS.has(rawModo as ModoCarpeta)
+    ? (rawModo as ModoCarpeta)
+    : "ecc";
 
   return (
     <div className="p-4 sm:p-8">
@@ -27,7 +42,7 @@ export default async function TrazabilidadRequisicionesPage() {
           las tres y, al final, cómo quedó.
         </p>
       </div>
-      <ReqTrazabilidadScreen data={data} />
+      <ReqTrazabilidadScreen data={data} initialModo={initialModo} />
     </div>
   );
 }

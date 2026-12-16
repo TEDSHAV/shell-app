@@ -1336,8 +1336,27 @@ export const apps: AppConfig[] = [
     hiddenFromDashboard: true,
     dashboardOrder: 7.5,
     navLinks: [
-      { label: "Consulta de OSIs", path: "/", icon: Search },
-      { label: "Calendario de servicios", path: "/calendario", icon: Calendar },
+      {
+        groupLabel: "Operación",
+        links: [
+          { label: "Consulta de OSIs", path: "/", icon: Search },
+          { label: "Calendario de servicios", path: "/calendario", icon: Calendar },
+        ],
+      },
+      {
+        groupLabel: "Reportes",
+        links: [
+          { label: "Métricas por OSI", path: "/reportes", icon: BarChart2 },
+          { label: "Pendientes y Control", path: "/reportes/pendientes", icon: AlertOctagon },
+          {
+            label: "Trazabilidad del dinero",
+            path: "/trazabilidad",
+            href: "/requisiciones/trazabilidad?modo=osi&from=osis",
+            icon: ArrowLeftRight,
+            requiresTrazabilidad: true,
+          },
+        ],
+      },
     ],
   }),
   build_app_config({
