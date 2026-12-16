@@ -156,6 +156,7 @@ interface SidebarNavClientProps {
   userDept?: string | null;
   canAccessConsultaOSI?: boolean;
   canAccessRequisicionesGestion?: boolean;
+  otrosPagosPendientes?: boolean;
 }
 
 const default_link_class =
@@ -168,6 +169,7 @@ export function SidebarNavClient({
   userDept,
   canAccessConsultaOSI,
   canAccessRequisicionesGestion = false,
+  otrosPagosPendientes = false,
 }: SidebarNavClientProps) {
   const pathname = useShellPathname();
   const searchParams = useSearchParams();
@@ -406,7 +408,17 @@ export function SidebarNavClient({
         title={isCollapsed ? link.label : undefined}
       >
         <link.icon className="h-3.5 w-3.5 shrink-0" />
-        {!isCollapsed && link.label}
+        {!isCollapsed && <span className="truncate">{link.label}</span>}
+        {link.path === "/apu/otros-pagos" && otrosPagosPendientes ? (
+          <span
+            aria-label="Hay otros pagos pendientes este mes"
+            title="Toca pagar otros pagos este mes"
+            className={cn(
+              "inline-block h-2 w-2 shrink-0 rounded-full bg-red-500 ring-2 ring-red-100",
+              !isCollapsed && "ml-auto",
+            )}
+          />
+        ) : null}
       </Link>
     );
   };
@@ -574,6 +586,15 @@ export function SidebarNavClient({
                     >
                       {item.groupLabel}
                     </span>
+                    {item.groupLabel === "Nómina" &&
+                      !isExpanded &&
+                      otrosPagosPendientes && (
+                        <span
+                          aria-label="Hay otros pagos pendientes este mes"
+                          title="Toca pagar otros pagos este mes"
+                          className="inline-block h-2 w-2 shrink-0 rounded-full bg-red-500 ring-2 ring-red-100"
+                        />
+                      )}
                   </div>
                   <ChevronDown
                     className={cn(
