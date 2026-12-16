@@ -67,7 +67,6 @@ export function resolve_osi_sesiones_count(
     return Math.max(
       from_column,
       count_osi_session_slots(row.sesiones_programadas),
-      Number(solped_sesiones) || 0,
     );
   }
   const slot_count = count_osi_session_slots(row.sesiones_programadas);

@@ -307,7 +307,6 @@ export function build_osi_preview_data(input: BuildOsiPreviewInput): OsiPreviewD
   const sesiones_fecha_sugerida = sesiones_programadas_exec;
   const sesiones_target_count = Math.max(
     sesiones,
-    sesiones_contrato,
     sesiones_programadas_exec.length,
   );
 
