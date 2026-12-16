@@ -39,10 +39,16 @@ function texto(tarjeta: EccTrazaVista): string {
     .toLowerCase();
 }
 
-export function ReqTrazabilidadScreen({ data }: { data: TrazabilidadVista }) {
+export function ReqTrazabilidadScreen({
+  data,
+  initialModo = "ecc",
+}: {
+  data: TrazabilidadVista;
+  initialModo?: ModoCarpeta;
+}) {
   const [busca, setBusca] = useState("");
   const [solo_ultimo, setSoloUltimo] = useState(false);
-  const [modo, setModo] = useState<ModoCarpeta>("ecc");
+  const [modo, setModo] = useState<ModoCarpeta>(initialModo);
   const q = busca.trim().toLowerCase();
 
   const tarjetas = useMemo(() => {
