@@ -1,5 +1,6 @@
 import { getUserPermissionsByApp, getUserRolesByApp, getUserRole, getUsuarioDepartamento } from "@/actions/apps";
 import { canAccessConsultaOSI } from "@/actions/osi";
+import { hayOtrosPagosPendientesMes } from "@/actions/otros-pagos-badge";
 import { canAccessRequisicionesGestion } from "@/actions/requisiciones";
 import { SidebarNavClient } from "./SidebarNavClient";
 import { apps } from "@/config/apps";
@@ -32,6 +33,9 @@ export async function AppSidebar() {
     }
   }
 
+  const puedeNominaVer = (dbPerms.spresupuesto ?? []).includes("nomina:ver");
+  const otrosPagosPendientes = puedeNominaVer ? await hayOtrosPagosPendientesMes() : false;
+
   return (
     <SidebarNavClient 
       userPermsByApp={userPermsByApp} 
@@ -40,6 +44,7 @@ export async function AppSidebar() {
       userDept={userDept}
       canAccessConsultaOSI={canAccessOSI} 
       canAccessRequisicionesGestion={canAccessGestion} 
+      otrosPagosPendientes={otrosPagosPendientes}
     />
   );
 }
