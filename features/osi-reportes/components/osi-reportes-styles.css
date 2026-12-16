@@ -1,0 +1,155 @@
+.osi-scroll-progress {
+  position: fixed;
+  top: 0;
+  left: 0;
+  height: 3px;
+  z-index: 60;
+  background: linear-gradient(90deg, #0c3f69 0%, #7c3aed 50%, #0ea5e9 100%);
+  transition: width 80ms linear;
+  pointer-events: none;
+}
+
+.osi-spotlight {
+  position: relative;
+  overflow: hidden;
+  --mx: 50%;
+  --my: 50%;
+  --spot-color: rgba(12, 63, 105, 0.08);
+}
+
+.osi-spotlight::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 240ms ease;
+  background: radial-gradient(320px circle at var(--mx) var(--my), var(--spot-color), transparent 70%);
+  z-index: 0;
+}
+
+.osi-spotlight:hover::before {
+  opacity: 1;
+}
+
+.osi-spotlight > * {
+  position: relative;
+  z-index: 1;
+}
+
+.osi-spot-sha { --spot-color: rgba(12, 63, 105, 0.09); }
+.osi-spot-cap { --spot-color: rgba(124, 58, 237, 0.11); }
+.osi-spot-st  { --spot-color: rgba(14, 165, 233, 0.11); }
+.osi-spot-em  { --spot-color: rgba(16, 185, 129, 0.10); }
+
+.osi-scope-deck {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+}
+
+@media (min-width: 1024px) {
+  .osi-scope-deck {
+    flex-direction: row;
+    align-items: stretch;
+  }
+  .osi-scope-card {
+    flex: 1 1 0%;
+    min-width: 0;
+    transition:
+      flex 380ms cubic-bezier(0.22, 1, 0.36, 1),
+      border-color 240ms ease,
+      box-shadow 260ms ease,
+      transform 220ms ease,
+      opacity 220ms ease;
+  }
+  .osi-scope-card.is-active {
+    flex: 2.15 1 0%;
+  }
+}
+
+.osi-drawer {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition:
+    grid-template-rows 260ms cubic-bezier(0.22, 1, 0.36, 1),
+    opacity 200ms ease;
+}
+
+.osi-drawer.open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+}
+
+.osi-drawer-inner {
+  overflow: hidden;
+}
+
+@keyframes osiFadeSlideDown {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.osi-anim-reveal {
+  animation: osiFadeSlideDown 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes osiBarRise {
+  from {
+    transform: scaleY(0);
+    opacity: 0.35;
+  }
+  to {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.osi-svg-bar {
+  transform-box: fill-box;
+  transform-origin: bottom;
+  animation: osiBarRise 420ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  transition: filter 160ms ease, opacity 160ms ease;
+}
+
+.osi-svg-bar:hover {
+  filter: brightness(1.06);
+}
+
+.osi-bar-fill {
+  transition: width 520ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.osi-row-lift {
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.osi-row-lift:hover {
+  background-color: #f8fafc;
+  box-shadow: inset 3px 0 0 #0c3f69, 0 2px 8px -4px rgba(15, 23, 42, 0.14);
+}
+
+.osi-row-lift-cap {
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.osi-row-lift-cap:hover {
+  background-color: rgba(245, 243, 255, 0.55);
+  box-shadow: inset 3px 0 0 #7c3aed, 0 2px 8px -4px rgba(124, 58, 237, 0.16);
+}
+
+.osi-row-lift-st {
+  transition: background-color 150ms ease, box-shadow 150ms ease;
+}
+
+.osi-row-lift-st:hover {
+  background-color: rgba(240, 249, 255, 0.65);
+  box-shadow: inset 3px 0 0 #0284c7, 0 2px 8px -4px rgba(2, 132, 199, 0.16);
+}
