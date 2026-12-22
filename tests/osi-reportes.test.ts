@@ -198,4 +198,28 @@ describe("agregarReporteOsis (fechas separadas + horas multisesión + pendientes
     assert.equal(pend.conteo.firma, 1);
     assert.equal(pend.conteo.ecc, 1);
   });
+
+  it("usa fallback a fecha_inicio_real cuando fecha_emision es NULL (histórico Ene–Abr 2026)", () => {
+    const historica = makeOsi({
+      id_osi: 901,
+      nro_osi: "2900",
+      fecha_emision: null,
+      fecha_inicio_real: "2026-01-15",
+      horas_academicas_ejecucion: 8,
+    });
+    const report = agregarReporteOsis({
+      allOsis: [historica],
+      sesiones: [
+        { id: 1, id_osi: 901, nro_sesion: 1, fecha: "2026-01-15", fecha_ejecutada: "2026-01-15", no_se_dio: false },
+      ],
+      ajustes: [],
+      filters: { desde: "2026-01-01", hasta: "2026-01-31", periodicidad: "mensual" },
+      hoyIso: "2026-12-22",
+    });
+    assert.equal(report.periodos[0].capEmitidasEfectivas, 1);
+    assert.equal(report.periodos[0].capEjecutadasEfectivas, 1);
+    assert.equal(report.periodos[0].capHorasDictadas, 8);
+    assert.equal(report.empresas.length, 1);
+    assert.equal(report.empresas[0].capTotal, 1);
+  });
 });
