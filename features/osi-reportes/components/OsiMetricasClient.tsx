@@ -104,6 +104,11 @@ function monthRangeToDates(
   return { desde, hasta };
 }
 
+function formatPct(ejec: number, emit: number): string {
+  if (emit <= 0) return ejec > 0 ? "—" : "0%";
+  return `${Math.round((ejec / emit) * 100)}%`;
+}
+
 function SemaforoBar({
   counts,
   isActive,
@@ -976,11 +981,9 @@ export function OsiMetricasClient({
                   const totE = m.capEjecutadasEfectivas + m.stEjecutadas;
                   const pTotC = Math.round((m.capEmitidasEfectivas / (tot || 1)) * 100);
                   const pExeC = Math.round((m.capEjecutadasEfectivas / (totE || 1)) * 100);
-                  const rAll = Math.round((totE / (tot || 1)) * 100);
-                  const rCap = Math.round(
-                    (m.capEjecutadasEfectivas / (m.capEmitidasEfectivas || 1)) * 100,
-                  );
-                  const rSt = Math.round((m.stEjecutadas / (m.stEmitidas || 1)) * 100);
+                  const rAll = formatPct(totE, tot);
+                  const rCap = formatPct(m.capEjecutadasEfectivas, m.capEmitidasEfectivas);
+                  const rSt = formatPct(m.stEjecutadas, m.stEmitidas);
                   return (
                     <tr key={m.key} className="osi-row-lift">
                       <td className="whitespace-nowrap px-4 py-3 font-semibold text-slate-900">
@@ -1022,11 +1025,11 @@ export function OsiMetricasClient({
                       </td>
                       <td className="min-w-[170px] px-4 py-3 text-right tabular-nums">
                         <span className="inline-block rounded-full bg-emerald-100 px-2.5 py-0.5 text-sm font-bold text-emerald-800">
-                          {rAll}%
+                          {rAll}
                         </span>
                         <p className="mt-1 text-xs text-slate-500">
-                          CAP <strong className="text-violet-700">{rCap}%</strong> · ST{" "}
-                          <strong className="text-sky-700">{rSt}%</strong>
+                          CAP <strong className="text-violet-700">{rCap}</strong> · ST{" "}
+                          <strong className="text-sky-700">{rSt}</strong>
                         </p>
                       </td>
                     </tr>
@@ -1074,11 +1077,11 @@ export function OsiMetricasClient({
                   </td>
                   <td className="px-4 py-3 text-right tabular-nums">
                     <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-sm text-white">
-                      {Math.round((totEjec / (totEmit || 1)) * 100)}%
+                      {formatPct(totEjec, totEmit)}
                     </span>
                     <p className="mt-1 text-xs font-semibold text-slate-600">
-                      CAP {Math.round((totals.capEjec / (totals.capEmit || 1)) * 100)}% · ST{" "}
-                      {Math.round((totals.stEjec / (totals.stEmit || 1)) * 100)}%
+                      CAP {formatPct(totals.capEjec, totals.capEmit)} · ST{" "}
+                      {formatPct(totals.stEjec, totals.stEmit)}
                     </p>
                   </td>
                 </tr>
@@ -1149,7 +1152,7 @@ export function OsiMetricasClient({
                                 {m.label}
                               </td>
                               <td className="px-3 py-2.5 text-right text-xs font-bold tabular-nums text-violet-900">
-                                {m.capEmitidasEfectivas}
+                                {m.capServicios.reduce((a, s) => a + s.osisEfectivas, 0)}
                                 {m.capEmitidasBrutas > m.capEmitidasEfectivas && (
                                   <span className="ml-1 font-normal text-violet-600">
                                     ({m.capEmitidasBrutas} brutas)

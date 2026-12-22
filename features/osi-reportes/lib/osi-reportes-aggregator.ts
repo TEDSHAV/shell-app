@@ -366,10 +366,22 @@ export function agregarReporteOsis(params: {
     return acc;
   };
 
-  // 1) CAP: Emitidas por fecha_emision + Ejecutadas por fecha de ejecución + Horas por sesión ejecutada
+  // 1) CAP: Emitidas por fecha_emision (fallback a fecha_inicio_real/sesión solo si fecha_emision es NULL)
+  //         + Ejecutadas por fecha de ejecución + Horas por sesión ejecutada
   for (const osi of capOsis) {
     const gKey = grouping.groupKeyByOsi.get(osi.id_osi) ?? `grp-${osi.id_osi}`;
-    const fEmit = fechaIsoSoloDia(osi.fecha_emision);
+    const sesOsi = sesionesByOsi.get(osi.id_osi) ?? [];
+    const ajuste = ajustesByOsi.get(osi.id_osi);
+    const primeraSesFecha = sesOsi
+      .filter((s) => !s.no_se_dio)
+      .map((s) => fechaIsoSoloDia(s.fecha) ?? fechaIsoSoloDia(s.fecha_ejecutada))
+      .filter((f): f is string => Boolean(f))
+      .sort()[0] ?? null;
+
+    const fEmit =
+      fechaIsoSoloDia(osi.fecha_emision) ??
+      fechaIsoSoloDia(osi.fecha_inicio_real) ??
+      primeraSesFecha;
     if (dentroRango(fEmit, desde, hasta)) {
       const bKey = bucketMetaParaFecha(fEmit, periodicidad).key;
       const bIdx = bucketIndex.get(bKey);
@@ -389,8 +401,6 @@ export function agregarReporteOsis(params: {
       }
     }
 
-    const sesOsi = sesionesByOsi.get(osi.id_osi) ?? [];
-    const ajuste = ajustesByOsi.get(osi.id_osi);
     const fExec = fechaEjecucionOsi(osi, sesOsi, ajuste);
     if (dentroRango(fExec, desde, hasta)) {
       const bKey = bucketMetaParaFecha(fExec, periodicidad).key;
@@ -489,10 +499,10 @@ export function agregarReporteOsis(params: {
     p.capHorasSinAgrupar = round1(totHorasBrutas);
   }
 
-  // 2) ST: Emitidas por fecha_emision + Ejecutadas por fecha de ejecución
+  // 2) ST: Emitidas por fecha_emision (fallback a fecha_inicio_real solo si fecha_emision es NULL) + Ejecutadas por fecha de ejecución
   const stSrvPerBucket = bucketDefs.map(() => new Map<string, StServicioBucketRow>());
   for (const osi of stOsis) {
-    const fEmit = fechaIsoSoloDia(osi.fecha_emision);
+    const fEmit = fechaIsoSoloDia(osi.fecha_emision) ?? fechaIsoSoloDia(osi.fecha_inicio_real);
     if (dentroRango(fEmit, desde, hasta)) {
       const bKey = bucketMetaParaFecha(fEmit, periodicidad).key;
       const bIdx = bucketIndex.get(bKey);
@@ -540,13 +550,13 @@ export function agregarReporteOsis(params: {
     periodos[i].stDiasInforme = round1(periodos[i].stDiasInforme);
   }
 
-  // 3) Empresas atendidas por período (sobre OSIs emitidas en el rango, usando conteo efectivo por empresa)
+  // 3) Empresas atendidas por período (sobre OSIs emitidas en el rango, fallback a fecha_inicio_real si fecha_emision es NULL)
   const empMap = new Map<
     string,
     { nombre: string; ejecutivo: string; capPorPeriodo: number[]; stPorPeriodo: number[] }
   >();
   for (const osi of filtered) {
-    const fEmit = fechaIsoSoloDia(osi.fecha_emision);
+    const fEmit = fechaIsoSoloDia(osi.fecha_emision) ?? fechaIsoSoloDia(osi.fecha_inicio_real);
     if (!dentroRango(fEmit, desde, hasta)) continue;
     const bIdx = bucketIndex.get(bucketMetaParaFecha(fEmit, periodicidad).key);
     if (bIdx === undefined) continue;
