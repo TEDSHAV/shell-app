@@ -27,11 +27,19 @@ export const metadata = {
 };
 
 export default async function ViewRequisicionPage({
-  params
+  params,
+  searchParams,
 }: {
-  params: Promise<{ id: string }>
+  params: Promise<{ id: string }>;
+  searchParams?: Promise<{ returnTo?: string }>;
 }) {
   const { id } = await params;
+  const sp = searchParams ? await searchParams : {};
+  const rawReturnTo = (sp.returnTo ?? "").trim();
+  const backHref =
+    rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//")
+      ? rawReturnTo
+      : "/requisiciones";
   const [record, isAdminView, banks, coordinadorDepts, liderDepts, access, deptCatalog, suspension, verMontos] = await Promise.all([
     getRequisicionRecord(parseInt(id)),
     isRequisicionesAdmin(),
@@ -103,7 +111,7 @@ export default async function ViewRequisicionPage({
     <div className="p-4 sm:p-8">
       <div className="mb-8 flex justify-between items-center max-w-5xl mx-auto">
         <div className="flex items-center gap-4">
-          <Link href="/requisiciones">
+          <Link href={backHref}>
             <Button variant="ghost" size="icon">
               <ArrowLeft className="h-5 w-5" />
             </Button>
