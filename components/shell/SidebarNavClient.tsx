@@ -111,8 +111,15 @@ function is_group_collapsible(
 
 function resolve_reportes_department(
   pathname: string,
-): "negocios" | "marketing" | "administracion" | "clientes" | null {
+): "negocios" | "marketing" | "administracion" | "clientes" | "cierres" | null {
   if (pathname === "/reportes" || pathname === "/reportes/") return null;
+  if (
+    pathname === "/reportes/cierres" ||
+    (pathname.startsWith("/reportes/cierres/") &&
+      !pathname.startsWith("/reportes/cierres/manual"))
+  ) {
+    return "cierres";
+  }
   if (
     pathname.startsWith("/reportes/cierre-kof-2026") ||
     pathname.startsWith("/reportes/clientes")
@@ -123,7 +130,8 @@ function resolve_reportes_department(
   if (pathname.startsWith("/reportes/administracion")) return "administracion";
   if (
     pathname.startsWith("/reportes/presupuestos") ||
-    pathname.startsWith("/reportes/cierres") ||
+    pathname.startsWith("/reportes/cierres-presupuesto") ||
+    pathname.startsWith("/reportes/cierres/manual") ||
     pathname.startsWith("/reportes/crm-ejecutivos") ||
     pathname.startsWith("/reportes/horas-dictadas")
   ) {
@@ -542,7 +550,9 @@ export function SidebarNavClient({
                   ? " · Administración"
                   : reportes_department === "clientes"
                     ? " · Reportes Clientes"
-                    : ""}
+                    : reportes_department === "cierres"
+                      ? " · Cierres"
+                      : ""}
           </span>
         </div>
       )}
