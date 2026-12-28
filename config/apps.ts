@@ -1769,6 +1769,20 @@ export function getAppByPath(
     }
     return apps.find((app) => app.id === "administracion");
   }
+  if (pathname.startsWith("/nuevo-servicio")) {
+    const from = (fromApp || "").trim().toLowerCase();
+    if (from === "cap" || from === "capacitacion") {
+      return apps.find((app) => app.id === "capacitacion");
+    }
+    if (from === "st" || from === "servicios-tecnicos") {
+      return apps.find((app) => app.id === "servicios-tecnicos");
+    }
+    if (from) {
+      const origin = apps.find((app) => app.id === from);
+      if (origin) return origin;
+    }
+    return apps.find((app) => app.id === "directorio");
+  }
   return apps.find((app) => pathname.startsWith(app.basePath));
 }
 
