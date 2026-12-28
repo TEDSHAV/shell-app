@@ -67,7 +67,15 @@ function a_osi_item(e: EventoCalendario): OSIListItem {
   };
 }
 
-export default function CalendarioServicios({ data, mostrarTipo }: { data: CalendarioMesData; mostrarTipo: boolean }) {
+export default function CalendarioServicios({
+  data,
+  mostrarTipo,
+  initialOsiId = null,
+}: {
+  data: CalendarioMesData;
+  mostrarTipo: boolean;
+  initialOsiId?: number | null;
+}) {
   const router = useRouter();
   const pathname = usePathname();
   // En el mes actual la agenda del teléfono arranca hoy; en otro mes, en el primer día con sesiones.
@@ -79,7 +87,13 @@ export default function CalendarioServicios({ data, mostrarTipo }: { data: Calen
   const [vista, set_vista] = useState<Vista>("mes");
   const [lunes, set_lunes] = useState(() => inicio_semana(dia_inicial));
   const [filtros, set_filtros] = useState<FiltrosCalendario>(FILTROS_VACIOS);
-  const [detalle, set_detalle] = useState<EventoCalendario | null>(null);
+  const [detalle, set_detalle] = useState<EventoCalendario | null>(() => {
+    if (!initialOsiId) return null;
+    return (
+      [...data.eventos, ...data.por_confirmar].find((e) => e.id_osi === initialOsiId) ??
+      null
+    );
+  });
   // El detalle abre en el paso 1; al soltar una sesión en otro día abre directo en «Reagendar» con esa fecha.
   const [paso_inicial, set_paso_inicial] = useState<PasoAccion | null>(null);
   const [arrastrando, set_arrastrando] = useState<EventoCalendario | null>(null);
