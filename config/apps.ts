@@ -860,6 +860,24 @@ export const apps: AppConfig[] = [
             icon: ClipboardCheck,
             requiredPermissions: ["reportes:cierres:manage"],
           },
+          {
+            label: "Presupuestos",
+            path: "/cierres/presupuestos",
+            icon: FileText,
+            requiredPermissions: ["reportes:cierres:manage"],
+          },
+          {
+            label: "Ingeniería (ECC)",
+            path: "/cierres/ingenieria",
+            icon: Calculator,
+            requiredPermissions: ["reportes:cierres:manage"],
+          },
+          {
+            label: "Diseño de Servicio",
+            path: "/cierres/diseno",
+            icon: PenLine,
+            requiredPermissions: ["reportes:cierres:manage"],
+          },
         ],
       },
       {
