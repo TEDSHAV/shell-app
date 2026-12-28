@@ -642,10 +642,16 @@ export const apps: AppConfig[] = [
             requiredPermissions: ["finance:catalogo:access"],
           },
           {
-            label: "Administración de cierres",
+            label: "Cierre anual",
             path: "/reportes/cierres",
-            icon: Calendar,
+            icon: LayoutDashboard,
             requiredPermissions: ["reportes:cierres:manage"],
+          },
+          {
+            label: "Cierres presupuestos",
+            path: "/reportes/cierres-presupuesto",
+            icon: Calendar,
+            requiredPermissions: ["reportes:cierres-presupuesto:manage"],
           },
           {
             label: "Manual",
@@ -781,10 +787,10 @@ export const apps: AppConfig[] = [
         department: "negocios",
         links: [
           {
-            label: "Administración de cierres",
-            path: "/cierres",
+            label: "Cierres presupuestos",
+            path: "/cierres-presupuesto",
             icon: Calendar,
-            requiredPermissions: ["reportes:cierres:manage"],
+            requiredPermissions: ["reportes:cierres-presupuesto:manage"],
           },
           {
             label: "Manual",
@@ -829,6 +835,30 @@ export const apps: AppConfig[] = [
             href: "/requisiciones/trazabilidad",
             icon: ArrowLeftRight,
             requiresTrazabilidad: true,
+          },
+        ],
+      },
+      {
+        groupLabel: "CIERRE ANUAL 2026",
+        department: "cierres",
+        links: [
+          {
+            label: "Resumen de avance",
+            path: "/cierres",
+            icon: LayoutDashboard,
+            requiredPermissions: ["reportes:cierres:manage"],
+          },
+          {
+            label: "Facturación y Cobranza",
+            path: "/cierres/cobranza",
+            icon: Receipt,
+            requiredPermissions: ["reportes:cierres:manage"],
+          },
+          {
+            label: "OSIs y Sesiones",
+            path: "/cierres/osis",
+            icon: ClipboardCheck,
+            requiredPermissions: ["reportes:cierres:manage"],
           },
         ],
       },
