@@ -30,10 +30,21 @@ export async function generateMetadata({
 
 export default async function DisenoServicioWizardPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams?: Promise<{ dept?: string; returnTo?: string }>;
 }) {
   const { id } = await params;
+  const sp = searchParams ? await searchParams : {};
+  const rawReturnTo = (sp.returnTo ?? "").trim();
+  const safeReturnTo =
+    rawReturnTo.startsWith("/") && !rawReturnTo.startsWith("//")
+      ? rawReturnTo
+      : null;
+  const backHref =
+    safeReturnTo ?? (sp.dept ? `/nuevo-servicio?dept=${encodeURIComponent(sp.dept)}` : "/nuevo-servicio");
+
   const [solicitud, userData] = await Promise.all([
     getDisenoServicioById(parseInt(id)),
     getCurrentUserForDiseno(),
@@ -56,7 +67,7 @@ export default async function DisenoServicioWizardPage({
   return (
     <div className="p-4 sm:p-8">
       <div className="mb-6 flex items-center gap-4 max-w-5xl mx-auto">
-        <Link href="/nuevo-servicio">
+        <Link href={backHref}>
           <Button variant="ghost" size="icon">
             <ArrowLeft className="h-5 w-5" />
           </Button>
@@ -76,6 +87,7 @@ export default async function DisenoServicioWizardPage({
         userData={userData}
         initialReadOnly={!canEdit}
         canEditFinished={canEditFinished}
+        returnTo={safeReturnTo ?? undefined}
       />
     </div>
   );

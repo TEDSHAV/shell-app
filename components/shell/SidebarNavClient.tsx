@@ -181,7 +181,10 @@ export function SidebarNavClient({
 }: SidebarNavClientProps) {
   const pathname = useShellPathname();
   const searchParams = useSearchParams();
-  const currentApp = getAppByPath(pathname, searchParams.get("from"));
+  const currentApp = getAppByPath(
+    pathname,
+    searchParams.get("from") ?? searchParams.get("dept"),
+  );
   const { onClose } = useMobileSidebar();
   const { isCollapsed } = useSidebarCollapse();
 
