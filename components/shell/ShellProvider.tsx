@@ -6,6 +6,7 @@ import { Sidebar } from "@/components/shell/Sidebar";
 import { MobileSidebarContext } from "@/components/shell/MobileSidebarContext";
 import { ShellAuthBridge } from "@/components/shell/ShellAuthBridge";
 import { ShellOsiModalBridge } from "@/components/shell/ShellOsiModalBridge";
+import { ShellRequisicionBridge } from "@/components/shell/ShellRequisicionBridge";
 import { ShellURLSync } from "@/components/shell/ShellURLSync";
 import { ShellProviderProps } from "@/types";
 
@@ -30,6 +31,7 @@ export function ShellProvider({
       <ShellAuthBridge />
       <ShellURLSync />
       <ShellOsiModalBridge />
+      <ShellRequisicionBridge />
       <div className="flex flex-col h-screen overflow-hidden">
         <Navbar
           userEmail={userEmail}
