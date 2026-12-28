@@ -191,3 +191,101 @@ export async function getAuditoriaSesion(id_sesion: number): Promise<Result<Camb
   }
   return { ok: true, data: (data ?? []) as CambioEjecucion[] };
 }
+
+export type EventoModalPayload = {
+  evento: EventoCalendario;
+  mes: string;
+  hoy: string;
+  permisos: PermisosSesion;
+};
+
+/**
+ * Carga el EventoCalendario de una OSI puntual (sin depender de un mes concreto ni del calendario)
+ * para abrir EventoDetalle directamente sobrepuesto desde cualquier vista embebida (ej. Cierre Anual).
+ */
+export async function getEventoOsiParaModal(
+  id_osi: number,
+  id_sesion?: number | null,
+): Promise<Result<EventoModalPayload>> {
+  if (!Number.isFinite(id_osi) || id_osi <= 0) return { ok: false, error: "OSI inválida" };
+
+  const hoy = hoy_caracas();
+  const [access, permisos, supabase] = await Promise.all([
+    getUserOSIAccessFilter(),
+    getPermisosSesionOSI(),
+    createClient(),
+  ]);
+  if (access === "none") return { ok: false, error: "Sin acceso a OSIs" };
+
+  const leer = (columnas: string) =>
+    supabase
+      .from("v_osi_sesion_calendario")
+      .select(columnas)
+      .eq("id_osi", id_osi)
+      .order("nro_sesion", { ascending: true });
+
+  let res = await leer(SESION_COLUMNS);
+  if (res.error?.code === "42703") {
+    res = await leer(SESION_COLUMNS_BASE);
+  }
+  if (res.error) {
+    console.error("Error leyendo v_osi_sesion_calendario por OSI:", res.error);
+    return { ok: false, error: "No se pudo cargar el detalle de la OSI" };
+  }
+
+  const filas = (res.data ?? []) as unknown as SesionCalendario[];
+  if (filas.length === 0) {
+    return {
+      ok: false,
+      error: "Esta OSI aún no tiene sesiones registradas en el calendario de servicios.",
+    };
+  }
+
+  const elegida =
+    (id_sesion ? filas.find((f) => f.id_sesion === id_sesion) : undefined) ??
+    filas.find((f) => !f.fecha_ejecutada && !f.no_se_dio) ??
+    filas[0];
+
+  const [ciudad_res, comentarios, extras, salones_res, reqs_res] = await Promise.all([
+    elegida.id_ciudad != null
+      ? supabase.from("cat_ciudades").select("nombre_ciudad").eq("id", elegida.id_ciudad).maybeSingle()
+      : Promise.resolve({ data: null as { nombre_ciudad: string } | null }),
+    getOSIComentariosResumen([id_osi]),
+    getOSIExtras([{ id_osi: elegida.id_osi, nro_osi: elegida.nro_osi }]),
+    supabase.rpc("fn_osi_salones", { p_osi_ids: [id_osi] }),
+    supabase
+      .from("requisiciones")
+      .select("id_sesion")
+      .eq("id_sesion", elegida.id_sesion)
+      .is("deleted_at", null),
+  ]);
+
+  const sesiones_ejecutadas = filas.filter(
+    (r) => r.id_estatus_sesion !== ESTATUS_REAGENDADO && (Boolean(r.fecha_ejecutada) || r.id_estatus_sesion === ESTATUS_EJECUTADO),
+  ).length;
+
+  const salonRow = ((salones_res.data ?? []) as Array<{ id_osi: number; nro_sesion: number; salon: string | null }>).find(
+    (r) => r.id_osi === elegida.id_osi && r.nro_sesion === elegida.nro_sesion,
+  );
+
+  const evento: EventoCalendario = {
+    ...elegida,
+    no_se_dio: elegida.no_se_dio ?? false,
+    no_se_dio_at: elegida.no_se_dio_at ?? null,
+    no_se_dio_nota: elegida.no_se_dio_nota ?? null,
+    estado: estado_sesion(elegida, hoy),
+    ciudad: ciudad_res.data?.nombre_ciudad ?? null,
+    comentarios_count: comentarios[id_osi]?.total ?? 0,
+    en_sha: es_en_sha(elegida.direccion_ejecucion),
+    id_presupuesto: extras[id_osi]?.id_presupuesto ?? null,
+    certificados: extras[id_osi]?.certificados ?? 0,
+    factura: extras[id_osi]?.factura ?? null,
+    ordenes_compra: extras[id_osi]?.ordenes_compra ?? [],
+    salon: salonRow?.salon ?? null,
+    requisiciones_asignadas: (reqs_res.data ?? []).length,
+    sesiones_ejecutadas,
+  };
+
+  const mes = (elegida.fecha_efectiva || hoy).slice(0, 7);
+  return { ok: true, data: { evento, mes, hoy, permisos } };
+}
