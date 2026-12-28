@@ -79,11 +79,13 @@ export default function DisenoServicioWizard({
   userData,
   initialReadOnly = false,
   canEditFinished = false,
+  returnTo,
 }: {
   solicitud: DisenoServicioFullData;
   userData: any;
   initialReadOnly?: boolean;
   canEditFinished?: boolean;
+  returnTo?: string;
 }) {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -272,7 +274,8 @@ export default function DisenoServicioWizard({
       setShowFinalizeConfirm(false);
       setShowFinalizeSuccess(true);
       setTimeout(() => {
-        router.push(LIST_PATH);
+        router.push(returnTo || LIST_PATH);
+        router.refresh();
       }, 3500);
     } catch (error) {
       console.error("Finalize error:", error);
