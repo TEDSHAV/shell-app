@@ -68,9 +68,16 @@ export const assign_role_schema = z.object({
   role_id: z.number().int().positive(),
 });
 
+export const sync_user_app_roles_schema = z.object({
+  usuario_id: z.number().int().positive(),
+  app_id: z.number().int().positive(),
+  role_ids: z.array(z.number().int().positive()),
+});
+
 export const revoke_role_schema = z.object({
   usuario_id: z.number().int().positive(),
   app_id: z.number().int().positive(),
+  role_id: z.number().int().positive().optional(),
 });
 
 export const role_permission_set_schema = z.object({
