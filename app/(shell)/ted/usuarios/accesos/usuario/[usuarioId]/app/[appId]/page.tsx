@@ -38,7 +38,7 @@ export default async function ElegirRolPersonaPage({
         app={app}
         roles={roles}
         permissions={catalog.permissions}
-        current_role_id={current?.role_id ?? null}
+        current_role_ids={current?.role_ids ?? []}
       />
     </div>
   );

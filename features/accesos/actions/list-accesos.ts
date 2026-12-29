@@ -312,22 +312,66 @@ export async function load_usuario_ficha(
     });
   }
 
-  const apps = rows
-    .filter((row) => row.app_id != null && row.role_id != null)
-    .map((row) => {
-      const role = catalog.roles.find((r) => r.id === num(row.role_id));
-      return {
-        app_id: num(row.app_id),
+  const byApp = new Map<
+    number,
+    {
+      app_id: number;
+      app_slug: string;
+      app_nombre: string;
+      role_ids: number[];
+      role_slugs: string[];
+      role_nombres: string[];
+      role_descripcion: string | null;
+      permission_set: Set<string>;
+      asignacion_fecha: string | null;
+    }
+  >();
+
+  for (const row of rows) {
+    if (row.app_id == null || row.role_id == null) continue;
+    const app_id = num(row.app_id);
+    const role_id = num(row.role_id);
+    const role = catalog.roles.find((r) => r.id === role_id);
+    const existing = byApp.get(app_id);
+    if (!existing) {
+      byApp.set(app_id, {
+        app_id,
         app_slug: row.app_slug || "",
         app_nombre: row.app_nombre || "",
-        role_id: num(row.role_id),
-        role_slug: row.role_slug || "",
-        role_nombre: row.role_nombre || "",
+        role_ids: [role_id],
+        role_slugs: [row.role_slug || ""],
+        role_nombres: [row.role_nombre || ""],
         role_descripcion: role?.descripcion ?? null,
-        permission_slugs: row.permisos_slugs || [],
+        permission_set: new Set(row.permisos_slugs || []),
         asignacion_fecha: row.asignacion_fecha,
-      };
-    });
+      });
+    } else {
+      if (!existing.role_ids.includes(role_id)) {
+        existing.role_ids.push(role_id);
+        existing.role_slugs.push(row.role_slug || "");
+        existing.role_nombres.push(row.role_nombre || "");
+      }
+      for (const slug of row.permisos_slugs || []) {
+        existing.permission_set.add(slug);
+      }
+    }
+  }
+
+  const apps = [...byApp.values()].map((item) => ({
+    app_id: item.app_id,
+    app_slug: item.app_slug,
+    app_nombre: item.app_nombre,
+    role_id: item.role_ids[0],
+    role_ids: item.role_ids,
+    role_slug: item.role_slugs[0],
+    role_nombre: item.role_nombres.join(" + "),
+    role_descripcion:
+      item.role_ids.length > 1
+        ? `${item.role_ids.length} roles combinados en ${item.app_nombre}`
+        : item.role_descripcion,
+    permission_slugs: [...item.permission_set].sort(),
+    asignacion_fecha: item.asignacion_fecha,
+  }));
 
   return {
     id: user.id,

@@ -684,7 +684,7 @@ export const apps: AppConfig[] = [
   }),
   build_app_config({
     id: "reportes",
-    dbSlug: "sgestion",
+    dbSlug: "reportes",
     name: "Reportes",
     description: "Indicadores y análisis de negocio",
     basePath: "/reportes",
