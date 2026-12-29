@@ -7,6 +7,7 @@ import {
   assign_role_to_users_schema,
   revoke_role_schema,
   sync_permission_roles_schema,
+  sync_user_app_roles_schema,
 } from "../schemas";
 
 function revalidate_accesos() {
@@ -40,11 +41,74 @@ export async function assign_user_app_role(input: unknown) {
     .from("user_app_roles")
     .upsert(
       { usuario_id, app_id, role_id },
-      { onConflict: "usuario_id,app_id" },
+      { onConflict: "usuario_id,app_id,role_id" },
     );
   if (error) return { ok: false as const, error: error.message };
   revalidate_accesos();
   return { ok: true as const };
+}
+
+export async function sync_user_app_roles(input: unknown) {
+  const parsed = sync_user_app_roles_schema.safeParse(input);
+  if (!parsed.success) {
+    return {
+      ok: false as const,
+      error: parsed.error.issues[0]?.message || "Datos inválidos",
+    };
+  }
+  const supabase = await require_ted_accesos();
+  const auth = supabase.schema("authprisma");
+  const { usuario_id, app_id } = parsed.data;
+  const wanted = [...new Set(parsed.data.role_ids)];
+
+  if (wanted.length > 0) {
+    const { data: validRoles, error: vrErr } = await auth
+      .from("roles")
+      .select("id")
+      .eq("app_id", app_id)
+      .in("id", wanted);
+    if (vrErr) return { ok: false as const, error: vrErr.message };
+    if ((validRoles?.length ?? 0) !== wanted.length) {
+      return {
+        ok: false as const,
+        error: "Uno o más roles no pertenecen a esta aplicación.",
+      };
+    }
+  }
+
+  const { data: current, error: curErr } = await auth
+    .from("user_app_roles")
+    .select("role_id")
+    .eq("usuario_id", usuario_id)
+    .eq("app_id", app_id);
+  if (curErr) return { ok: false as const, error: curErr.message };
+
+  const have = new Set(
+    ((current || []) as Array<{ role_id: number }>).map((r) => num(r.role_id)),
+  );
+  const to_add = wanted.filter((id) => !have.has(id));
+  const to_drop = [...have].filter((id) => !wanted.includes(id));
+
+  if (to_drop.length > 0) {
+    const { error } = await auth
+      .from("user_app_roles")
+      .delete()
+      .eq("usuario_id", usuario_id)
+      .eq("app_id", app_id)
+      .in("role_id", to_drop);
+    if (error) return { ok: false as const, error: error.message };
+  }
+
+  if (to_add.length > 0) {
+    const { error } = await auth.from("user_app_roles").upsert(
+      to_add.map((role_id) => ({ usuario_id, app_id, role_id })),
+      { onConflict: "usuario_id,app_id,role_id" },
+    );
+    if (error) return { ok: false as const, error: error.message };
+  }
+
+  revalidate_accesos();
+  return { ok: true as const, count: wanted.length };
 }
 
 export async function revoke_user_app_role(input: unknown) {
@@ -53,12 +117,16 @@ export async function revoke_user_app_role(input: unknown) {
     return { ok: false as const, error: parsed.error.issues[0]?.message || "Datos inválidos" };
   }
   const supabase = await require_ted_accesos();
-  const { error } = await supabase
+  let query = supabase
     .schema("authprisma")
     .from("user_app_roles")
     .delete()
     .eq("usuario_id", parsed.data.usuario_id)
     .eq("app_id", parsed.data.app_id);
+  if (parsed.data.role_id) {
+    query = query.eq("role_id", parsed.data.role_id);
+  }
+  const { error } = await query;
   if (error) return { ok: false as const, error: error.message };
   revalidate_accesos();
   return { ok: true as const };
@@ -140,7 +208,7 @@ export async function assign_role_to_users(input: unknown) {
     .from("user_app_roles")
     .upsert(
       unique_users.map((usuario_id) => ({ usuario_id, app_id, role_id })),
-      { onConflict: "usuario_id,app_id" },
+      { onConflict: "usuario_id,app_id,role_id" },
     );
   if (error) return { ok: false as const, error: error.message };
   revalidate_accesos();

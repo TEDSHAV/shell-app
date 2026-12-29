@@ -435,8 +435,19 @@ export function SidebarNavClient({
     );
   };
 
-  const userPerms = userPermsByApp[currentApp.id] ?? [];
-  const userRole = userRolesByApp[currentApp.dbSlug ?? currentApp.id];
+  const userPerms =
+    currentApp.id === "reportes"
+      ? [
+          ...new Set([
+            ...(userPermsByApp["reportes"] ?? []),
+            ...(userPermsByApp["sgestion"] ?? []),
+          ]),
+        ]
+      : (userPermsByApp[currentApp.id] ?? []);
+  const userRole =
+    currentApp.id === "reportes"
+      ? (userRolesByApp["reportes"] ?? userRolesByApp["sgestion"])
+      : userRolesByApp[currentApp.dbSlug ?? currentApp.id];
 
   const canAccess = (link: NavLink): boolean => {
     if (link.href === "/consulta-osi" && !canAccessConsultaOSI) {
@@ -449,6 +460,7 @@ export function SidebarNavClient({
       const ted_role = (userRolesByApp["ted"] ?? "").toLowerCase();
       const ted_perms = userPermsByApp["ted"] ?? [];
       const ve =
+        userPerms.includes("reportes:administracion:access") ||
         ted_role === TED_ROLE_GERENCIA ||
         ted_role === TED_ROLE_OPERATOR ||
         ted_perms.includes(TED_PERM_USUARIOS);

@@ -54,6 +54,7 @@ export async function canAccessSgestionReportes(): Promise<boolean> {
     getUserRolesByApp(),
     getUserPermissionsByApp(),
   ]);
+  if (roles.reportes || (perms.reportes ?? []).length > 0) return true;
   if (roles.reportes_clientes) return true;
   const rcPerms = perms.reportes_clientes ?? [];
   if (rcPerms.length > 0) return true;
@@ -62,7 +63,8 @@ export async function canAccessSgestionReportes(): Promise<boolean> {
     sgestion.includes("reportes:access:presupuestos") ||
     sgestion.includes("reportes:comparativa-ejecutivos:access") ||
     sgestion.includes("reportes:access:leads") ||
-    sgestion.includes("reportes:access")
+    sgestion.includes("reportes:access") ||
+    sgestion.includes("reportes:cierres:manage")
   );
 }
 

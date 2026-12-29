@@ -62,6 +62,7 @@ export type AccesoUsuarioApp = {
   app_slug: string;
   app_nombre: string;
   role_id: number;
+  role_ids: number[];
   role_slug: string;
   role_nombre: string;
   role_descripcion: string | null;
