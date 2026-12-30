@@ -83,9 +83,9 @@ export function ToggleUserActiveCard({ users }: ToggleUserActiveCardProps) {
       <div className="mb-4 flex items-start gap-2 rounded-lg bg-amber-50/60 border border-amber-200 p-3">
         <AlertCircle className="h-4 w-4 text-amber-600 mt-0.5 shrink-0" />
         <p className="text-xs text-amber-800">
-          Al desactivar, el usuario será desconectado en su próxima recarga de
-          página y no podrá iniciar sesión. Al reactivar, recupera el acceso
-          inmediatamente.
+          Esto solo suspende o reactiva el <strong>acceso técnico a Prisma</strong>{" "}
+          (no retira al colaborador de Nómina ni APU). Para registrar un egreso
+          laboral o vacaciones/reposo, hazlo desde el módulo de <strong>RH</strong>.
         </p>
       </div>
 
