@@ -109,6 +109,8 @@ async function executeSolicitudAction(
     tipo: SolicitudTipo;
     usuario_id: number | null;
     valor_nuevo: string | null;
+    fecha_egreso?: string | null;
+    motivo_egreso?: string | null;
   },
 ): Promise<{ success: boolean; error?: string }> {
   if (!solicitud.usuario_id) {
@@ -122,6 +124,26 @@ async function executeSolicitudAction(
         isActive: false,
       });
       if (result.error) return { success: false, error: result.error };
+      // Si RH marcó fecha_egreso (egreso laboral real), sincronizamos ficha de nómina y estado_laboral.
+      // Si no trae fecha_egreso, solo se suspende el acceso técnico sin sacar al colaborador de Nómina/APU.
+      if (solicitud.fecha_egreso) {
+        const ahora = new Date().toISOString();
+        await admin
+          .from("apu_empleado_ficha")
+          .upsert(
+            {
+              id_usuario: solicitud.usuario_id,
+              fecha_egreso: solicitud.fecha_egreso,
+              motivo_egreso: solicitud.motivo_egreso || "renuncia",
+              updated_at: ahora,
+            },
+            { onConflict: "id_usuario" },
+          );
+        await admin
+          .from("usuarios")
+          .update({ estado_laboral: "egresado" })
+          .eq("id", solicitud.usuario_id);
+      }
       return { success: true };
     }
 
@@ -131,6 +153,15 @@ async function executeSolicitudAction(
         isActive: true,
       });
       if (result.error) return { success: false, error: result.error };
+      // Al reactivar desde RH, restauramos estado_laboral y limpiamos fecha_egreso si existía.
+      await admin
+        .from("usuarios")
+        .update({ estado_laboral: "activo", estado_laboral_desde: null, estado_laboral_hasta: null })
+        .eq("id", solicitud.usuario_id);
+      await admin
+        .from("apu_empleado_ficha")
+        .update({ fecha_egreso: null, motivo_egreso: null, updated_at: new Date().toISOString() })
+        .eq("id_usuario", solicitud.usuario_id);
       return { success: true };
     }
 
@@ -339,10 +370,10 @@ export async function updateRhSolicitudStatus(
       procesadoPor = userData?.id ?? null;
     }
 
-    // Fetch the solicitud to get tipo + usuario_id + valor_nuevo
+    // Fetch the solicitud to get tipo + usuario_id + valor_nuevo (+ egreso laboral si aplica)
     const { data: solicitud, error: fetchError } = await admin
       .from("rh_solicitudes")
-      .select("tipo, usuario_id, valor_nuevo, solicitado_por, nombre_apellido, solicitar_email, solicitar_firma_email, solicitar_carnet, solicitar_hablador")
+      .select("tipo, usuario_id, valor_nuevo, fecha_egreso, motivo_egreso, solicitado_por, nombre_apellido, solicitar_email, solicitar_firma_email, solicitar_carnet, solicitar_hablador")
       .eq("id", id)
       .maybeSingle();
 
@@ -359,6 +390,8 @@ export async function updateRhSolicitudStatus(
         tipo,
         usuario_id: solicitud.usuario_id as number | null,
         valor_nuevo: solicitud.valor_nuevo as string | null,
+        fecha_egreso: (solicitud.fecha_egreso as string | null) ?? null,
+        motivo_egreso: (solicitud.motivo_egreso as string | null) ?? null,
       });
       if (!execResult.success) {
         // Do NOT mark as complete — return the error to the caller
