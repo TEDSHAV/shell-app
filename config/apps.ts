@@ -241,6 +241,7 @@ const administracionPresupuestoNavGroup: NavGroup = {
     { label: "Mes", path: "/presupuesto/mes", href: "/presupuesto-mensual/presupuesto/mes", icon: Calendar, requiredPermissions: ["presupuesto:ver"] },
     { label: "Cierre", path: "/cierre", href: "/presupuesto-mensual/cierre", icon: Calendar, requiredPermissions: ["presupuesto:ver"] },
     { label: "Año", path: "/presupuesto/anio", href: "/presupuesto-mensual/presupuesto/anio", icon: Wallet, requiredPermissions: ["presupuesto:ver"] },
+    { label: "Análisis y propuesta", path: "/presupuesto/analisis", href: "/presupuesto-mensual/presupuesto/analisis", icon: BarChart2, requiredPermissions: ["presupuesto:ver"] },
     { label: "Configuración", path: "/presupuesto/configuracion", href: "/presupuesto-mensual/presupuesto/configuracion", icon: Settings, requiredPermissions: ["presupuesto:ver"] },
   ],
 };
