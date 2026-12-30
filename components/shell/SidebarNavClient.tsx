@@ -169,7 +169,7 @@ interface SidebarNavClientProps {
 }
 
 const default_link_class =
-  "relative flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-all sidebar-link text-slate-600 hover:text-slate-900 hover:bg-slate-100";
+  "relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all sidebar-link text-slate-600 hover:text-[#02334C] hover:bg-white/75";
 
 export function SidebarNavClient({
   userPermsByApp,
@@ -221,15 +221,15 @@ export function SidebarNavClient({
         }
       }}
       className={cn(
-        "flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-all sidebar-link",
+        "flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all sidebar-link",
         home_active
-          ? "bg-blue-50 text-blue-700 font-semibold"
-          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100",
+          ? "bg-white text-[#02334C] font-semibold shadow-[0_2px_10px_-2px_rgba(2,51,76,0.12),0_0_0_1px_rgba(2,51,76,0.06)]"
+          : "text-slate-600 hover:text-[#02334C] hover:bg-white/75",
         isCollapsed ? "justify-center" : "",
       )}
       title={isCollapsed ? "Inicio" : undefined}
     >
-      <Home className="h-4 w-4 shrink-0" />
+      <Home className={cn("h-4 w-4 shrink-0", home_active && "text-[#00B4D8]")} />
       {!isCollapsed && "Inicio"}
     </Link>
   );
@@ -242,15 +242,20 @@ export function SidebarNavClient({
       href="/consulta-osi"
       onClick={onClose}
       className={cn(
-        "flex items-center gap-2.5 px-3 py-2 rounded-md text-sm font-medium transition-all sidebar-link",
+        "flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium transition-all sidebar-link",
         pathname.startsWith("/consulta-osi")
-          ? "bg-blue-50 text-blue-700 font-semibold"
-          : "text-slate-600 hover:text-slate-900 hover:bg-slate-100",
+          ? "bg-white text-[#02334C] font-semibold shadow-[0_2px_10px_-2px_rgba(2,51,76,0.12),0_0_0_1px_rgba(2,51,76,0.06)]"
+          : "text-slate-600 hover:text-[#02334C] hover:bg-white/75",
         isCollapsed ? "justify-center" : "",
       )}
       title={isCollapsed ? "Consulta de OSIs" : undefined}
     >
-      <FileCheck className="h-4 w-4 shrink-0" />
+      <FileCheck
+        className={cn(
+          "h-4 w-4 shrink-0",
+          pathname.startsWith("/consulta-osi") && "text-[#00B4D8]",
+        )}
+      />
       {!isCollapsed && "Consulta de OSIs"}
     </Link>
   );
@@ -385,7 +390,7 @@ export function SidebarNavClient({
     };
 
     const link_class = cn(
-      "sidebar-link-item relative flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-all sidebar-link",
+      "sidebar-link-item relative flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all sidebar-link",
       isActive && "is-active",
       isCollapsed ? "justify-center" : "",
     );
@@ -593,7 +598,7 @@ export function SidebarNavClient({
                   onClick={() => toggleGroup(item.groupLabel, !isExpanded)}
                   title={item.groupLabel}
                   className={cn(
-                    "sidebar-link-item w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-md transition-colors",
+                    "sidebar-link-item w-full flex items-center justify-between px-3 py-2 text-sm font-medium rounded-xl transition-colors",
                     has_active
                       ? "is-active"
                       : "text-slate-600 hover:text-slate-900 hover:bg-slate-100",
@@ -720,7 +725,7 @@ function GroupedSidebarItem({
       <button
         onClick={() => setIsOpen((v) => !v)}
         className={cn(
-          "sidebar-link-item w-full flex items-center gap-2.5 px-3 py-2 rounded-md text-sm transition-all sidebar-link",
+          "sidebar-link-item w-full flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm transition-all sidebar-link",
           anyChildActive
             ? "is-active"
             : "text-slate-600 hover:text-slate-900 hover:bg-slate-100",

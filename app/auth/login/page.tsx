@@ -1,5 +1,6 @@
 import { LoginForm } from "@/components/login-form";
-import { ChristmasLogo } from "@/components/shell/ChristmasLogo";
+import { PrismaLogo } from "@/components/auth/prisma-logo";
+import { PrismaParticleField } from "@/components/auth/prisma-particle-field";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
@@ -9,6 +10,25 @@ import {
   is_dev_db_switcher_enabled,
   parse_dev_db_target,
 } from "@/lib/supabase/dev-db";
+import { Crosshair, LayoutGrid, Zap } from "lucide-react";
+
+const PILLARS = [
+  {
+    icon: Zap,
+    title: "Automatización Operativa",
+    iconBoxClass: "bg-[#00B4D8]/[0.12] border-[#00B4D8]/20 text-[#02334C]",
+  },
+  {
+    icon: Crosshair,
+    title: "Precisión Analítica",
+    iconBoxClass: "bg-[#F472B6]/[0.14] border-[#F472B6]/25 text-[#02334C]",
+  },
+  {
+    icon: LayoutGrid,
+    title: "Claridad Estructural",
+    iconBoxClass: "bg-[#02334C]/[0.08] border-[#02334C]/[0.12] text-[#02334C]",
+  },
+] as const;
 
 export default async function Page({
   searchParams,
@@ -28,108 +48,129 @@ export default async function Page({
     ? parse_dev_db_target(cookieStore.get(DEV_DB_COOKIE)?.value)
     : null;
 
+  const year = new Date().getFullYear();
+
   return (
-    <div className="min-h-svh flex">
+    <div className="relative min-h-svh flex flex-col bg-[#FAFCFF] overflow-x-hidden">
+      {/* Full-viewport Antigravity-inspired magnetic particle swarm */}
+      <PrismaParticleField />
 
-      {/* ── Left panel: branded photo ───────────────────────────── */}
+      {/* Desktop-only full-height frosted-white backdrop for the right sign-in column */}
       <div
-        className="hidden lg:flex lg:w-[58%] relative flex-col justify-between p-12 overflow-hidden"
+        aria-hidden="true"
+        className="hidden lg:block lg:fixed lg:inset-y-0 lg:right-0 lg:w-[460px] xl:w-[500px] lg:z-[5] lg:bg-white/[0.92] lg:backdrop-blur-2xl lg:border-l lg:border-[#02334C]/[0.08] lg:shadow-[-24px_0_64px_-28px_rgba(2,51,76,0.08)]"
+      />
+
+      {/* Mobile-only prismatic top accent */}
+      <div
+        aria-hidden="true"
+        className="fixed top-0 inset-x-0 z-20 h-1 lg:hidden"
         style={{
-          backgroundImage:
-            "url('https://images.unsplash.com/photo-1486406146926-c627a92ad1ab?w=1920&q=80')",
-          backgroundSize: "cover",
-          backgroundPosition: "center",
+          background:
+            "linear-gradient(90deg, #02334C 0%, #00B4D8 55%, #F472B6 100%)",
         }}
-      >
-        {/* Brand-blue gradient overlay */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              "linear-gradient(135deg, rgba(12,63,105,0.93) 0%, rgba(12,63,105,0.72) 55%, rgba(12,63,105,0.45) 100%)",
-          }}
-        />
+      />
 
-        {/* Top: logo on white pill */}
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="bg-white rounded-lg px-3 py-1.5 shadow-md">
-            <ChristmasLogo
-              height={30}
-              className="h-7 w-auto object-contain"
-              hatClassName="-top-3.5 -right-4 w-6 h-6"
-            />
-          </div>
-          <div className="w-px h-6 bg-white/20" />
-          <span className="text-white/80 font-semibold text-sm tracking-wide">PRISMA</span>
+      {/* Mobile-only open hero stage directly over the interactive particle swarm */}
+      <div className="relative z-10 flex lg:hidden flex-col items-center justify-center px-6 pt-14 pb-8 text-center">
+        <div data-prisma-mobile-logo className="inline-flex py-1">
+          <PrismaLogo iconHeight={54} wordmarkClassName="text-[30px]" />
         </div>
-
-        {/* Middle: headline */}
-        <div className="relative z-10 space-y-4">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-300/70">
-            SHA de Venezuela, C.A.
-          </p>
-          <h2 className="text-4xl font-bold text-white leading-tight">
-            Gestión empresarial<br />
-            <span className="text-blue-200">integrada.</span>
-          </h2>
-          <p className="text-blue-100/60 text-sm leading-relaxed max-w-xs">
-            Accede a todos los módulos de la plataforma desde un único punto de entrada seguro.
-          </p>
-        </div>
-
-        {/* Bottom: copyright */}
-        <p className="relative z-10 text-[11px] text-white/25">
-          &copy; {new Date().getFullYear()} SHA de Venezuela, C.A. Todos los derechos reservados.
+        <p className="mt-2.5 text-xs font-medium tracking-[0.02em] text-[#475569] max-w-[260px]">
+          Velocidad y claridad en cada proceso.
         </p>
       </div>
 
-      {/* ── Right panel: form ───────────────────────────────────── */}
-      <div className="flex flex-1 flex-col">
-        {/* Accent bar at very top */}
-        <div className="h-1 w-full shrink-0" style={{ backgroundColor: 'var(--primary-blue)' }} />
+      {/* ── Shared grid: on desktop both top eye-line AND bottom edge stay locked flush ── */}
+      <div className="relative z-10 flex flex-1 flex-col lg:justify-center lg:py-16">
+        <div className="flex flex-1 flex-col lg:flex-none lg:grid lg:grid-cols-[1fr_460px] xl:grid-cols-[1fr_500px] lg:items-stretch">
+          {/* Left column: brand stage */}
+          <div
+            data-prisma-left-stage
+            className="hidden lg:flex flex-col justify-between gap-8 px-12 xl:px-16"
+          >
+            {/* Hero: PRISMA lockup + brand essence */}
+            <div className="max-w-xl space-y-7">
+              <div className="inline-flex py-1">
+                <PrismaLogo iconHeight={88} wordmarkClassName="text-[48px]" />
+              </div>
 
-        <div className="flex flex-1 items-center justify-center px-8 py-12">
-          <div className="w-full max-w-[360px]">
-
-            {/* Mobile-only logo */}
-            <div className="lg:hidden flex items-center gap-3 mb-10">
-              <ChristmasLogo
-                height={32}
-                className="h-8 w-auto object-contain"
-                hatClassName="-top-2.5 -right-3 w-6 h-6"
-              />
-            </div>
-
-            {/* Heading */}
-            <div className="mb-8">
-              <h1 className="text-2xl font-bold text-gray-900 tracking-tight">
-                Iniciar sesión
-              </h1>
-              <p className="text-sm text-gray-400 mt-1">
-                Ingresa tus credenciales para acceder
-              </p>
-              {dev_target ? (
-                <p
-                  className={
-                    dev_target === "production"
-                      ? "mt-3 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-md px-2 py-1"
-                      : "mt-3 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-md px-2 py-1"
-                  }
-                >
-                  next dev → {dev_target === "production" ? "producción (o)" : "staging (g)"}
+              <div className="space-y-4">
+                <h2 className="text-4xl xl:text-[46px] font-bold tracking-[-0.025em] text-[#02334C] leading-[1.12]">
+                  Velocidad y claridad en cada proceso.
+                </h2>
+                <p className="text-base xl:text-[17px] text-[#334155] leading-relaxed max-w-lg font-normal">
+                  Automatización inteligente y precisión operativa para transformar
+                  flujos complejos en decisiones ágiles.
                 </p>
-              ) : null}
+              </div>
             </div>
 
-            <LoginForm next={next} />
+            {/* Bottom: 3 PRISMA frosted-glass brand pillars (flush with sign-in button) */}
+            <div className="grid grid-cols-3 gap-3.5 max-w-2xl">
+              {PILLARS.map(({ icon: Icon, title, iconBoxClass }) => (
+                <div
+                  key={title}
+                  className="flex min-h-[68px] cursor-default items-center gap-3 rounded-2xl bg-white/[0.94] backdrop-blur-md border border-[#02334C]/[0.09] px-3.5 py-3 shadow-[0_10px_28px_-10px_rgba(2,51,76,0.14),0_4px_10px_-4px_rgba(2,51,76,0.07),inset_0_1px_0_rgba(255,255,255,0.95)] transition-all duration-200 hover:-translate-y-1 hover:border-[#00B4D8]/40 hover:bg-white hover:shadow-[0_18px_36px_-12px_rgba(2,51,76,0.18),0_6px_14px_-4px_rgba(0,180,216,0.12),inset_0_1px_0_rgba(255,255,255,1)]"
+                >
+                  <div
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${iconBoxClass}`}
+                  >
+                    <Icon className="h-4 w-4" strokeWidth={1.9} />
+                  </div>
+                  <span className="text-[12.5px] font-semibold leading-snug text-[#02334C]">
+                    {title}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
 
-            <p className="text-center text-[11px] text-gray-300 mt-10">
-              &copy; {new Date().getFullYear()} SHA de Venezuela, C.A.
-            </p>
+          {/* Right column: floating frosted card on mobile, flush aligned form on desktop */}
+          <div className="flex flex-1 flex-col px-4 pb-6 lg:flex-none lg:px-10 lg:pb-0">
+            <div className="flex flex-1 flex-col justify-between rounded-3xl bg-white/[0.78] backdrop-blur-md border border-[#02334C]/[0.09] shadow-[0_20px_50px_-18px_rgba(2,51,76,0.14),inset_0_1px_0_rgba(255,255,255,0.95)] lg:rounded-none lg:bg-transparent lg:backdrop-blur-none lg:border-0 lg:shadow-none lg:pt-7">
+              <div className="flex flex-1 flex-col justify-between px-6 sm:px-10 py-8 lg:p-0 lg:w-full lg:max-w-[360px] lg:mx-auto">
+                {/* Heading (optically centered with PRISMA lockup) */}
+                <div className="mb-7 lg:mb-8">
+                  <h1 className="text-[24px] lg:text-[26px] font-bold tracking-[-0.02em] text-[#02334C] leading-tight">
+                    Iniciar sesión en PRISMA
+                  </h1>
+                  <p className="text-sm text-[#475569] mt-1.5">
+                    Accede a tu espacio de trabajo de SHA de Venezuela
+                  </p>
+                  {dev_target ? (
+                    <p
+                      className={
+                        dev_target === "production"
+                          ? "mt-3 text-xs font-semibold text-red-700 bg-red-50 border border-red-200 rounded-lg px-2.5 py-1.5"
+                          : "mt-3 text-xs font-semibold text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-2.5 py-1.5"
+                      }
+                    >
+                      next dev →{" "}
+                      {dev_target === "production"
+                        ? "producción (o)"
+                        : "staging (g)"}
+                    </p>
+                  ) : null}
+                </div>
+
+                {/* Form pinned to bottom edge on desktop so button aligns flush with pillar cards */}
+                <LoginForm next={next} />
+              </div>
+
+              {/* Mobile-only footer inside the floating card */}
+              <div className="lg:hidden px-6 sm:px-10 py-4 border-t border-[#02334C]/[0.07] flex items-center justify-center text-[11px] text-[#64748B]">
+                <span>&copy; {year} SHA de Venezuela · PRISMA</span>
+              </div>
+            </div>
           </div>
         </div>
       </div>
 
+      {/* Desktop-only bottom footer pinned to the frosted right pane */}
+      <div className="hidden lg:flex lg:fixed lg:bottom-0 lg:right-0 lg:w-[460px] xl:w-[500px] lg:z-10 px-10 py-4 border-t border-[#02334C]/[0.07] items-center justify-center text-[11px] text-[#64748B]">
+        <span>&copy; {year} SHA de Venezuela · PRISMA</span>
+      </div>
     </div>
   );
 }

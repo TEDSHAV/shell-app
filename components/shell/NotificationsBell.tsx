@@ -141,8 +141,8 @@ export function NotificationsBell() {
       <button
         onClick={() => setOpen((v) => !v)}
         className={cn(
-          "relative p-2 rounded-md transition-colors text-slate-500 hover:text-slate-900 hover:bg-slate-100",
-          open && "bg-slate-100 text-slate-900",
+          "relative p-2 rounded-xl transition-colors text-slate-500 hover:text-[#02334C] hover:bg-white/80",
+          open && "bg-white text-[#02334C] shadow-[0_1px_4px_rgba(2,51,76,0.08)]",
         )}
         aria-label="Notificaciones"
       >
@@ -163,7 +163,7 @@ export function NotificationsBell() {
           ref={panelRef}
           tabIndex={-1}
           onKeyDown={(e) => e.key === "Escape" && setOpen(false)}
-          className="absolute right-0 mt-1 w-[340px] rounded-xl border border-gray-200 bg-white shadow-xl z-50 overflow-hidden outline-none"
+          className="absolute right-0 mt-2 w-[340px] rounded-2xl border border-[#02334C]/[0.09] bg-white/95 backdrop-blur-xl shadow-[0_18px_44px_-14px_rgba(2,51,76,0.22)] z-50 overflow-hidden outline-none"
         >
           <div className="flex items-center justify-between px-4 py-3 bg-gray-50 border-b border-gray-100">
             <div className="flex items-center gap-2">

@@ -86,7 +86,7 @@ export const AppNavigation = ({ userRolesByApp = {}, globalRole, userDept }: App
             href={app.upstreamUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm transition-colors text-slate-600 hover:text-black hover:bg-slate-100"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition-all text-slate-600 hover:text-[#02334C] hover:bg-white/80 hover:shadow-[0_1px_4px_rgba(2,51,76,0.06)]"
           >
             <app.icon className="h-3.5 w-3.5" style={icon_style} />
             {app.name}
@@ -102,10 +102,10 @@ export const AppNavigation = ({ userRolesByApp = {}, globalRole, userDept }: App
                 : {}),
             }}
             className={cn(
-              "header-app-nav-link inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm transition-colors border",
+              "header-app-nav-link inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition-all border",
               is_active
-                ? "is-active font-medium"
-                : "border-transparent text-slate-600",
+                ? "is-active font-semibold shadow-[0_2px_8px_-2px_rgba(2,51,76,0.08)]"
+                : "border-transparent text-slate-600 hover:bg-white/75",
             )}
           >
             <app.icon className="h-3.5 w-3.5" style={icon_style} />
@@ -198,10 +198,10 @@ function GroupedNavDropdown({
         type="button"
         onClick={() => setIsOpen((v) => !v)}
         className={cn(
-          "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-md text-sm transition-colors border",
+          "inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-sm transition-all border",
           anyChildActive
-            ? "font-medium text-slate-900 bg-slate-100 border-slate-200"
-            : "border-transparent text-slate-600 hover:text-black hover:bg-slate-100",
+            ? "font-semibold text-[#02334C] bg-white shadow-[0_2px_8px_-2px_rgba(2,51,76,0.10),0_0_0_1px_rgba(2,51,76,0.06)] border-white"
+            : "border-transparent text-slate-600 hover:text-[#02334C] hover:bg-white/75",
         )}
         aria-expanded={isOpen}
       >
@@ -221,7 +221,7 @@ function GroupedNavDropdown({
         />
       </button>
       {isOpen && (
-        <div className="absolute top-full right-0 mt-1 min-w-[180px] rounded-md border border-slate-200 bg-white shadow-lg z-50 py-1">
+        <div className="absolute top-full right-0 mt-2 min-w-[200px] rounded-2xl border border-[#02334C]/[0.09] bg-white/95 backdrop-blur-xl shadow-[0_18px_40px_-14px_rgba(2,51,76,0.2)] z-50 p-1.5">
           {groupApps.map((app) => {
             const external = opens_in_new_tab(app);
             const appIconStyle = get_app_icon_style(app.brandColor);
@@ -236,7 +236,7 @@ function GroupedNavDropdown({
                 target="_blank"
                 rel="noopener noreferrer"
                 onClick={() => setIsOpen(false)}
-                className="flex items-center gap-2 px-3 py-1.5 text-sm text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors"
+                className="flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm text-slate-600 hover:text-[#02334C] hover:bg-[#00B4D8]/[0.08] transition-colors"
               >
                 <app.icon className="h-3.5 w-3.5" style={appIconStyle} />
                 {app.headerLabel ?? app.name}
@@ -247,10 +247,10 @@ function GroupedNavDropdown({
                 href={app.headerHref ?? app.basePath}
                 onClick={() => setIsOpen(false)}
                 className={cn(
-                  "flex items-center gap-2 px-3 py-1.5 text-sm transition-colors",
+                  "flex items-center gap-2.5 rounded-xl px-2.5 py-2 text-sm transition-colors",
                   isActive
-                    ? "text-slate-900 font-medium bg-slate-100"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-100",
+                    ? "text-[#02334C] font-semibold bg-[#00B4D8]/[0.10]"
+                    : "text-slate-600 hover:text-[#02334C] hover:bg-[#00B4D8]/[0.08]",
                 )}
               >
                 <app.icon className="h-3.5 w-3.5" style={appIconStyle} />

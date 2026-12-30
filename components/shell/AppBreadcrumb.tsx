@@ -121,9 +121,9 @@ export const AppBreadcrumb = () => {
   if (currentPathname === "/dashboard") {
     return (
       <div className="flex items-center gap-2 text-sm">
-        <span className="font-semibold text-slate-800 flex items-center gap-1.5">
-          <Home className="h-3.5 w-3.5" />
-          PRISMA
+        <span className="font-semibold text-[#02334C] flex items-center gap-1.5">
+          <Home className="h-3.5 w-3.5 text-[#00B4D8]" />
+          Inicio
         </span>
       </div>
     );
@@ -246,10 +246,10 @@ export const AppBreadcrumb = () => {
         <li>
           <Link
             href="/dashboard"
-            className="flex items-center gap-1.5 font-semibold text-slate-800 hover:text-blue-600 transition-colors"
+            className="flex items-center gap-1.5 font-semibold text-[#02334C] hover:text-[#00B4D8] transition-colors"
           >
             <Home className="h-3.5 w-3.5" />
-            <span className="hidden sm:inline">PRISMA</span>
+            <span className="hidden sm:inline">Inicio</span>
           </Link>
         </li>
 

@@ -46,22 +46,22 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
 
         <aside
           className={cn(
-            "fixed top-14 left-0 bottom-0 z-30 flex flex-col",
-            "border-r border-slate-200",
-            "bg-white",
+            "fixed top-[74px] left-3 bottom-3 z-30 flex flex-col overflow-hidden rounded-2xl",
+            "border border-white/95 bg-white/[0.78] backdrop-blur-xl",
+            "shadow-[0_10px_30px_-12px_rgba(2,51,76,0.12),0_0_0_1px_rgba(2,51,76,0.06),inset_0_1px_0_rgba(255,255,255,0.95)]",
             "transition-transform duration-200 ease-in-out",
             "transition-width duration-200 ease-in-out",
-            "lg:translate-x-0 lg:static lg:top-0",
-            isOpen ? "translate-x-0" : "-translate-x-full",
+            "lg:translate-x-0 lg:static lg:top-auto lg:left-auto lg:bottom-auto lg:ml-4 lg:my-3.5",
+            isOpen ? "translate-x-0" : "-translate-x-[calc(100%+16px)]",
             isCollapsed ? "w-16" : "w-60",
           )}
         >
           {children}
 
-          <div className="p-3 border-t border-slate-200">
+          <div className="p-2.5 border-t border-[#02334C]/[0.06]">
             <button
               onClick={toggleCollapse}
-              className="w-full flex items-center justify-center p-2 rounded-md hover:bg-slate-100 transition-colors text-slate-500 hover:text-slate-900"
+              className="w-full flex items-center justify-center p-2 rounded-xl hover:bg-white/80 hover:shadow-[0_1px_4px_rgba(2,51,76,0.06)] transition-all text-slate-500 hover:text-[#02334C]"
               title={isCollapsed ? "Expandir sidebar" : "Colapsar sidebar"}
             >
               {isCollapsed ? (
@@ -71,8 +71,8 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
               )}
             </button>
             {!isCollapsed && (
-              <p className="text-[10px] text-slate-400 text-center mt-2">
-                &copy; {new Date().getFullYear()} SHA de Venezuela, C.A
+              <p className="text-[10px] text-slate-500 text-center mt-2">
+                &copy; {new Date().getFullYear()} SHA de Venezuela · PRISMA
               </p>
             )}
           </div>

@@ -20,15 +20,22 @@ export const UserMenu = ({ userEmail }: UserMenuProps) => {
     setShowConfirm(false);
   };
 
+  const initial = (userEmail?.trim()[0] ?? "U").toUpperCase();
+
   return (
     <>
-      <div className="flex items-center gap-2 pl-2 border-l border-slate-200">
-        <span className="hidden sm:block text-xs text-slate-500 max-w-[140px] truncate">
-          {userEmail}
-        </span>
+      <div className="flex items-center gap-1.5 pl-1.5 border-l border-[#02334C]/10">
+        <div className="hidden sm:flex items-center gap-2 rounded-full bg-white/85 border border-[#02334C]/[0.08] py-1 pl-1 pr-2.5 shadow-[0_1px_4px_rgba(2,51,76,0.05)]">
+          <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-[#02334C] text-[11px] font-bold text-white">
+            {initial}
+          </span>
+          <span className="text-xs font-medium text-[#02334C] max-w-[136px] truncate">
+            {userEmail}
+          </span>
+        </div>
         <button
           onClick={handleSignOut}
-          className="p-2 rounded-md hover:bg-red-50 hover:text-red-600 transition-colors text-slate-500"
+          className="p-2 rounded-xl hover:bg-red-50/90 hover:text-red-600 transition-colors text-slate-500"
           title="Cerrar sesión"
           type="button"
         >
@@ -37,24 +44,24 @@ export const UserMenu = ({ userEmail }: UserMenuProps) => {
       </div>
 
       {showConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
-          <div className="bg-white rounded-lg shadow-xl p-6 max-w-sm mx-4">
-            <h3 className="text-lg font-semibold text-gray-900 mb-2">
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/35 backdrop-blur-sm">
+          <div className="bg-white/95 backdrop-blur-xl border border-white/90 rounded-2xl shadow-[0_24px_60px_-20px_rgba(2,51,76,0.3)] p-6 max-w-sm mx-4">
+            <h3 className="text-lg font-semibold text-[#02334C] mb-2">
               ¿Cerrar sesión?
             </h3>
-            <p className="text-sm text-gray-600 mb-6">
+            <p className="text-sm text-[#475569] mb-6">
               ¿Estás seguro de que quieres cerrar tu sesión?
             </p>
             <div className="flex justify-end gap-3">
               <button
                 onClick={handleCancelSignOut}
-                className="px-4 py-2 text-sm font-medium text-gray-700 bg-gray-100 rounded-lg hover:bg-gray-200 transition-colors"
+                className="px-4 py-2 text-sm font-medium text-[#02334C] bg-slate-100 rounded-xl hover:bg-slate-200/80 transition-colors"
               >
                 Cancelar
               </button>
               <button
                 onClick={handleConfirmSignOut}
-                className="px-4 py-2 text-sm font-medium text-white bg-red-600 rounded-lg hover:bg-red-700 transition-colors"
+                className="px-4 py-2 text-sm font-semibold text-white bg-red-600 rounded-xl hover:bg-red-700 transition-colors shadow-sm"
               >
                 Cerrar sesión
               </button>
